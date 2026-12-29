@@ -1,0 +1,48 @@
+{
+  "year": 2027,
+  "grid": [
+    "bom", null, "aof", null, "min",
+    null, "gospel", "activity", "name", null,
+    "acts", null, "free", null, "bear",
+    null, "mem", null, "write", null,
+    "gift", null, "hunt", null, "clean"
+  ],
+  "goals": [
+    {
+      "id": "bom",
+      "label": "Book of Mormon",
+      "title": "Read the Book of Mormon",
+      "description": "Read the Book of Mormon this year. Check off each book as you finish it. The space is done when all fifteen are checked.",
+      "kind": "checklist",
+      "completeWhen": "all",
+      "items": ["1 Nephi", "2 Nephi", "Jacob", "Enos", "Jarom", "Omni", "Words of Mormon", "Mosiah", "Alma", "Helaman", "3 Nephi", "4 Nephi", "Mormon", "Ether", "Moroni"]
+    },
+    {
+      "id": "gospel",
+      "label": "A New Testament gospel",
+      "title": "Read one of the New Testament gospels",
+      "description": "Read Matthew, Mark, Luke or John. One finishes the space. Every one you mark adds to the ward totals.",
+      "kind": "checklist",
+      "completeWhen": "any",
+      "items": ["Matthew", "Mark", "Luke", "John"]
+    },
+    {
+      "id": "acts",
+      "label": "1000 acts of service",
+      "title": "1000 acts of service",
+      "description": "A goal the whole ward shares. Add each act of service and it counts toward the ward total.",
+      "kind": "counter",
+      "wardTarget": 1000
+    },
+    { "id": "aof", "label": "Articles of Faith", "title": "Articles of Faith", "description": "Learn the thirteen Articles of Faith.", "kind": "check" },
+    { "id": "min", "label": "Ministering", "title": "Ministering assignment", "description": "Reach out to the people you are assigned to minister to.", "kind": "check" },
+    { "id": "activity", "label": "Ward activity", "title": "Attend a ward activity", "description": "Come to a ward activity this year.", "kind": "check" },
+    { "id": "name", "label": "Temple name", "title": "Take a name to the temple", "description": "Find a family name and take it to the temple.", "kind": "check" },
+    { "id": "bear", "label": "Bear testimony", "title": "Bear your testimony in sacrament meeting", "description": "Share your testimony in a fast and testimony meeting.", "kind": "check" },
+    { "id": "mem", "label": "Memorize scripture", "title": "Memorize scripture", "description": "Choose a passage of scripture and learn it by heart.", "kind": "check" },
+    { "id": "write", "label": "Write testimony", "title": "Write your testimony", "description": "Put your testimony in writing.", "kind": "check" },
+    { "id": "gift", "label": "Gift a Book of Mormon", "title": "Gift a Book of Mormon", "description": "Give a copy of the Book of Mormon to someone.", "kind": "check" },
+    { "id": "hunt", "label": "Temple scavenger hunt", "title": "Temple scavenger hunt", "description": "Complete the temple scavenger hunt.", "kind": "check" },
+    { "id": "clean", "label": "Clean the church", "title": "Clean the church", "description": "Take a turn cleaning the meetinghouse.", "kind": "check" }
+  ]
+}

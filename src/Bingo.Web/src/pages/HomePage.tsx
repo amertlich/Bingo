@@ -1,0 +1,166 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api'
+import type { Goal, WardStats } from '../api'
+import { useApp } from '../appState'
+import BingoGrid from '../components/BingoGrid'
+
+export default function HomePage() {
+  const { card, session } = useApp()
+  const [stats, setStats] = useState<WardStats | null>(null)
+  const [pickedId, setPickedId] = useState(card.goals[0]?.id)
+
+  useEffect(() => {
+    api.stats().then(setStats).catch(() => setStats(null))
+  }, [])
+
+  const cardLink = session ? (session.kind === 'person' ? '/card' : '/household') : '/signin'
+  const picked = card.goals.find((g) => g.id === pickedId)
+  const total = stats?.totalHouseholds ?? 0
+  const householdsDone = (goal: Goal) => stats?.goals[goal.id]?.householdsDone ?? 0
+
+  const checklists = card.goals.filter((g) => g.kind === 'checklist')
+  const counters = card.goals.filter((g) => g.kind === 'counter' && g.wardTarget)
+  const booksRead = checklists.reduce((sum, g) => sum + (stats?.goals[g.id]?.total ?? 0), 0)
+
+  return (
+    <div className="home">
+      <header className="home-header">
+        <div className="wordmark">
+          <span className="ball ball-small" aria-hidden="true">B</span>
+          Spring Creek Ward
+        </div>
+        <Link className="button button-outline" to={cardLink}>Open my card</Link>
+      </header>
+
+      <main className="home-main">
+        <section className="hero">
+          <h1>Ward Bingo <span className="hero-year">{card.year}</span></h1>
+          <div className="hero-intro">
+            <p>
+              A card for everyone in the ward, and one each household shares. Tap a space to see what it asks, then
+              open your own card to mark what you've done.
+            </p>
+            <Link className="button button-primary" to={cardLink}>Open my card</Link>
+          </div>
+        </section>
+
+        <section className="ward-card">
+          <div className="panel ward-card-grid">
+            <BingoGrid
+              card={card}
+              cell={(goal) => {
+                const done = householdsDone(goal)
+                // Sequential tint: more households finished, deeper blue. The number carries the same fact.
+                const share = total > 0 ? done / total : 0
+                return {
+                  className: goal.id === pickedId ? 'is-selected' : '',
+                  background: `rgba(15, 110, 140, ${(0.06 + 0.3 * share).toFixed(3)})`,
+                  ariaLabel: `${goal.title}: ${done} of ${total} households`,
+                  footer: stats ? <span className="cell-tally">{done}</span> : null,
+                  onClick: () => setPickedId(goal.id),
+                }
+              }}
+            />
+            <p className="note">The number on each space is how many households have finished it. Darker spaces are further along.</p>
+          </div>
+
+          {picked && (
+            <aside className="panel selected-space" aria-live="polite">
+              <p className="eyebrow">Selected space</p>
+              <h2>{picked.title}</h2>
+              <p>{picked.description}</p>
+              {stats && (
+                <div className="selected-tally">
+                  <span className="big-number">{householdsDone(picked)}</span>
+                  <span className="muted">of {total} households have finished this space</span>
+                </div>
+              )}
+              <Link className="text-link" to={cardLink}>Open my card to mark it</Link>
+            </aside>
+          )}
+        </section>
+
+        {stats && (
+          <section className="stats">
+            <div className="stats-head">
+              <h2>How the ward is doing</h2>
+              <p className="muted">
+                Totals only. No names, no individual cards. Finished spaces count once per household; scripture and
+                service counts are per person.
+              </p>
+            </div>
+
+            <div className="tiles">
+              <Tile value={stats.householdsTakingPart} label="Households taking part" detail={`of ${stats.totalHouseholds} in the ward`} />
+              <Tile value={stats.spacesFinished} label="Spaces finished" detail="across every household" />
+              <Tile value={stats.bingos} label="Bingos" detail="five in a row, any direction" />
+              <Tile value={booksRead} label="Books of scripture read" detail="counted per person" />
+            </div>
+
+            <div className="charts">
+              {checklists.map((goal) => (
+                <BarList key={goal.id} title={goal.title} counts={stats.goals[goal.id]?.items ?? {}} items={goal.items ?? []} />
+              ))}
+              {counters.map((goal) => {
+                const count = stats.goals[goal.id]?.total ?? 0
+                const target = goal.wardTarget ?? 1
+                return (
+                  <div key={goal.id} className="panel chart">
+                    <h3>{goal.title}</h3>
+                    <p className="muted small">One goal the whole ward shares</p>
+                    <div className="selected-tally">
+                      <span className="big-number">{count.toLocaleString()}</span>
+                      <span className="muted">of {target.toLocaleString()}</span>
+                    </div>
+                    <div className="meter" role="img" aria-label={`${count} of ${target}`}>
+                      <div style={{ width: `${Math.min(100, (100 * count) / target)}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        <footer className="home-footer">
+          <span>bingo.springcreekward.org</span>
+          <span>Only you and your household can see your card. This page shows ward totals.</span>
+        </footer>
+      </main>
+    </div>
+  )
+}
+
+function Tile({ value, label, detail }: { value: number; label: string; detail: string }) {
+  return (
+    <div className="panel tile">
+      <div className="big-number">{value.toLocaleString()}</div>
+      <div className="tile-label">{label}</div>
+      <div className="muted small">{detail}</div>
+    </div>
+  )
+}
+
+/** One bar per checklist item: how many people have finished it. One series, so no legend. */
+function BarList({ title, items, counts }: { title: string; items: string[]; counts: Record<string, number> }) {
+  const max = Math.max(1, ...items.map((item) => counts[item] ?? 0))
+  return (
+    <div className="panel chart">
+      <h3>{title}</h3>
+      <p className="muted small">People who have finished each one</p>
+      <div className="bars">
+        {items.map((item) => {
+          const count = counts[item] ?? 0
+          return (
+            <div key={item} className="bar-row" title={`${item}: ${count} ${count === 1 ? 'person' : 'people'}`}>
+              <span>{item}</span>
+              <span className="bar-track"><span className="bar" style={{ width: `${(100 * count) / max}%` }} /></span>
+              <span className="bar-value">{count}</span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

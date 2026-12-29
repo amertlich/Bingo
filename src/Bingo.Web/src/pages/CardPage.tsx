@@ -1,0 +1,118 @@
+import { useState } from 'react'
+import type { Goal, Member } from '../api'
+import { useApp } from '../appState'
+import BingoGrid from '../components/BingoGrid'
+import { Checklist, DoneStamp } from '../components/goalParts'
+import { CheckIcon } from '../components/icons'
+import PinSheet from '../components/PinSheet'
+import Sheet from '../components/Sheet'
+import SignedInHeader from '../components/SignedInHeader'
+import { bingoText } from '../text'
+
+/** One person's own card. */
+export default function CardPage() {
+  const { card, session, household, setProgress, error } = useApp()
+  const [openGoalId, setOpenGoalId] = useState<string | null>(null)
+  const [pinOpen, setPinOpen] = useState(false)
+
+  const me = household?.members.find((m) => m.id === session?.personId)
+  if (!me) return <p className="page-status">Loading…</p>
+
+  const openGoal = card.goals.find((g) => g.id === openGoalId)
+  const change = (goal: Goal, body: Parameters<typeof setProgress>[2]) => {
+    void setProgress(me.id, goal.id, body).catch(() => undefined)
+  }
+
+  return (
+    <div className="phone-page">
+      <SignedInHeader />
+
+      <header className="card-head">
+        <h1>{me.firstName} {me.lastName}</h1>
+        <p className="muted"><strong>{me.doneCount}</strong> {me.doneCount === 1 ? 'space' : 'spaces'} done · <strong>{bingoText(me.bingoLines.length)}</strong></p>
+      </header>
+
+      <BingoGrid
+        card={card}
+        lines={me.bingoLines}
+        cell={(goal) => {
+          const progress = me.progress[goal.id]
+          return {
+            className: progress.done ? 'is-done' : '',
+            ariaLabel: `${goal.title}, ${progress.done ? 'done' : 'not done yet'}`,
+            footer: (
+              <>
+                <span>{progressText(goal, progress.count)}</span>
+                {progress.done && <CheckIcon />}
+              </>
+            ),
+            onClick: () => setOpenGoalId(goal.id),
+          }
+        }}
+      />
+
+      <div className="card-foot">
+        <p className="muted small">Tap a space to see what it asks and mark your progress.</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button type="button" className="button button-outline" onClick={() => setPinOpen(true)}>Change PIN</button>
+      </div>
+
+      {openGoal && (
+        <Sheet title={openGoal.title} description={openGoal.description} onClose={() => setOpenGoalId(null)}>
+          <GoalControls goal={openGoal} member={me} onChange={(body) => change(openGoal, body)} />
+        </Sheet>
+      )}
+      {pinOpen && <PinSheet household={false} onClose={() => setPinOpen(false)} />}
+    </div>
+  )
+}
+
+function GoalControls({ goal, member, onChange }: { goal: Goal; member: Member; onChange: (body: { item?: string; done?: boolean; delta?: number }) => void }) {
+  const progress = member.progress[goal.id]
+
+  if (goal.kind === 'checklist') {
+    const items = goal.items ?? []
+    return (
+      <>
+        <p className="sheet-progress">{progress.count} of {items.length} finished</p>
+        <Checklist items={items} ticked={progress.items} onToggle={(item, done) => onChange({ item, done })} />
+        {progress.done && <DoneStamp text="This space is done" />}
+      </>
+    )
+  }
+
+  if (goal.kind === 'counter') {
+    return (
+      <>
+        <div className="counter">
+          <div>
+            <div className="big-number">{progress.count}</div>
+            <div className="muted small">logged on your card</div>
+          </div>
+          <div className="counter-buttons">
+            <button type="button" className="round-button" aria-label="Remove one" disabled={progress.count === 0} onClick={() => onChange({ delta: -1 })}>−</button>
+            <button type="button" className="button button-primary" onClick={() => onChange({ delta: 1 })}>Add one</button>
+          </div>
+        </div>
+        {progress.done && <DoneStamp text="This space is done" />}
+      </>
+    )
+  }
+
+  return progress.done ? (
+    <div className="stamp stamp-row">
+      <span className="stamp-label"><span className="stamp-dot"><CheckIcon /></span>Done</span>
+      <button type="button" className="button button-outline" onClick={() => onChange({ done: false })}>Undo</button>
+    </div>
+  ) : (
+    <button type="button" className="button button-primary button-large" onClick={() => onChange({ done: true })}>Mark as done</button>
+  )
+}
+
+/** The small figure on a cell: books so far, or acts logged. Plain checks show only the tick. */
+function progressText(goal: Goal, count: number) {
+  if (count === 0) return ''
+  if (goal.kind === 'checklist') return `${count}/${goal.items?.length ?? 0}`
+  if (goal.kind === 'counter') return String(count)
+  return ''
+}

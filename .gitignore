@@ -55,3 +55,8 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Bingo: the database, cookie keys and any real ward list live here. Never commit them.
+App_Data/
+# The React app is built into the API's wwwroot.
+src/Bingo.Api/wwwroot/

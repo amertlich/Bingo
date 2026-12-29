@@ -1,0 +1,84 @@
+using System.Net.Http.Json;
+using Bingo.Api.Data;
+using Bingo.Api.Goals;
+using Bingo.Api.Import;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Bingo.Api.Tests;
+
+/// <summary>The real app on a throwaway data folder, seeded with a small ward.</summary>
+public sealed class BingoApp : WebApplicationFactory<Program>
+{
+    public const string Households = """
+        Household,Pin
+        Jensen household,1111
+        Okafor household,3333
+        """;
+
+    public const string People = """
+        Household,FirstName,LastName,Pin
+        Jensen household,Sam,Jensen,0379
+        Jensen household,Marta,Jensen,0385
+        Okafor household,Grace,Okafor,0590
+        """;
+
+    private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "bingo-tests-" + Guid.NewGuid().ToString("N"));
+
+    public BingoApp()
+    {
+        // The session cookie is Secure outside development, so talk to the app over https.
+        ClientOptions.BaseAddress = new Uri("https://localhost");
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("Bingo:DataDirectory", _dataDirectory);
+        builder.UseSetting("Bingo:LookupsPerMinute", "100000");
+    }
+
+    public async Task SeedAsync()
+    {
+        using var scope = Services.CreateScope();
+        var result = await scope.ServiceProvider.GetRequiredService<CsvImporter>().ImportAsync(Households, People);
+        Assert.Empty(result.Problems);
+    }
+
+    public async Task<int> PersonIdAsync(string firstName)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
+        return await Task.FromResult(db.People.Single(p => p.FirstName == firstName).Id);
+    }
+
+    public async Task<int> HouseholdIdAsync(string name)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
+        return await Task.FromResult(db.Households.Single(h => h.Name == name).Id);
+    }
+
+    /// <summary>A client with its own cookie jar, signed in as one person.</summary>
+    public async Task<HttpClient> SignedInAsAsync(string firstName, string pin)
+    {
+        var client = CreateClient();
+        var response = await client.PostAsJsonAsync("/api/session", new { kind = "person", id = await PersonIdAsync(firstName), pin });
+        response.EnsureSuccessStatusCode();
+        return client;
+    }
+
+    public static async Task<HouseholdView> ReadHouseholdAsync(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<HouseholdView>(GoalCatalog.JsonOptions))!;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_dataDirectory, recursive: true); } catch (IOException) { }
+    }
+}
