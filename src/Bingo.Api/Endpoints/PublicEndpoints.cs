@@ -14,7 +14,7 @@ public static class PublicEndpoints
 
     public static void MapPublicEndpoints(this IEndpointRouteBuilder api)
     {
-        api.MapGet("/card", (GoalCatalog catalog) => catalog.Card);
+        api.MapGet("/card", (CardService cards) => cards.GetCard());
 
         api.MapGet("/stats", (CardService cards, CancellationToken ct) => cards.GetWardStatsAsync(ct));
 

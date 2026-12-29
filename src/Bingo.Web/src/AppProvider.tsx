@@ -84,7 +84,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSession(null)
         setHousehold(null)
       },
-      setProgress: (personId, goalId, change) => guard(() => api.setProgress(personId, goalId, change)),
+      setProgress: (who, goalId, change) =>
+        guard(() => (who === 'household' ? api.setHouseholdProgress(goalId, change) : api.setProgress(who, goalId, change))),
       addMember: (firstName, pin) => guard(() => api.addMember(firstName, pin)),
       clearError: () => setError(null),
     }

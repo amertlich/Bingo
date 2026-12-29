@@ -4,10 +4,24 @@ using Bingo.Api.Goals;
 using Bingo.Api.Import;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Bingo.Api.Tests;
+
+/// <summary>A clock the tests set, so opening and closing dates can be crossed.</summary>
+public sealed class TestClock : TimeProvider
+{
+    /// <summary>Midsummer 2027 by default: every dated space on the card is open.</summary>
+    public DateTimeOffset Now { get; set; } = new(2027, 6, 1, 18, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => Now;
+
+    /// <summary>Sets the clock to noon in Utah on the given day.</summary>
+    public void GoTo(int year, int month, int day) => Now = new DateTimeOffset(year, month, day, 18, 0, 0, TimeSpan.Zero);
+}
 
 /// <summary>The real app on a throwaway data folder, seeded with a small ward.</summary>
 public sealed class BingoApp : WebApplicationFactory<Program>
@@ -25,6 +39,8 @@ public sealed class BingoApp : WebApplicationFactory<Program>
         Okafor household,Grace,Okafor,0590
         """;
 
+    public TestClock Clock { get; } = new();
+
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "bingo-tests-" + Guid.NewGuid().ToString("N"));
 
     public BingoApp()
@@ -39,6 +55,11 @@ public sealed class BingoApp : WebApplicationFactory<Program>
         builder.UseSetting("Bingo:DataDirectory", _dataDirectory);
         builder.UseSetting("Bingo:SearchesPerMinute", "100000");
         builder.UseSetting("Bingo:SignInsPerMinute", "100000");
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
+        });
     }
 
     public async Task SeedAsync()

@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Bingo.Api.Data.Migrations
 {
     [DbContext(typeof(BingoDb))]
-    [Migration("20261229215953_Initial")]
+    [Migration("20261229222836_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -51,6 +51,39 @@ namespace Bingo.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Households");
+                });
+
+            modelBuilder.Entity("Bingo.Api.Data.HouseholdProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GoalId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId", "GoalId", "ItemKey")
+                        .IsUnique();
+
+                    b.ToTable("HouseholdProgress", (string)null);
                 });
 
             modelBuilder.Entity("Bingo.Api.Data.Person", b =>
@@ -135,6 +168,17 @@ namespace Bingo.Api.Data.Migrations
                     b.ToTable("Progress");
                 });
 
+            modelBuilder.Entity("Bingo.Api.Data.HouseholdProgress", b =>
+                {
+                    b.HasOne("Bingo.Api.Data.Household", "Household")
+                        .WithMany("Progress")
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Household");
+                });
+
             modelBuilder.Entity("Bingo.Api.Data.Person", b =>
                 {
                     b.HasOne("Bingo.Api.Data.Household", "Household")
@@ -160,6 +204,8 @@ namespace Bingo.Api.Data.Migrations
             modelBuilder.Entity("Bingo.Api.Data.Household", b =>
                 {
                     b.Navigation("People");
+
+                    b.Navigation("Progress");
                 });
 
             modelBuilder.Entity("Bingo.Api.Data.Person", b =>

@@ -29,6 +29,29 @@ namespace Bingo.Api.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "HouseholdProgress",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    HouseholdId = table.Column<int>(type: "INTEGER", nullable: false),
+                    GoalId = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false),
+                    ItemKey = table.Column<string>(type: "TEXT", maxLength: 60, nullable: false),
+                    Count = table.Column<int>(type: "INTEGER", nullable: false),
+                    UpdatedUtc = table.Column<DateTime>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_HouseholdProgress", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_HouseholdProgress_Households_HouseholdId",
+                        column: x => x.HouseholdId,
+                        principalTable: "Households",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "People",
                 columns: table => new
                 {
@@ -79,6 +102,12 @@ namespace Bingo.Api.Data.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_HouseholdProgress_HouseholdId_GoalId_ItemKey",
+                table: "HouseholdProgress",
+                columns: new[] { "HouseholdId", "GoalId", "ItemKey" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Households_Name",
                 table: "Households",
                 column: "Name",
@@ -104,6 +133,9 @@ namespace Bingo.Api.Data.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(
+                name: "HouseholdProgress");
+
             migrationBuilder.DropTable(
                 name: "Progress");
 

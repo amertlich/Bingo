@@ -4,6 +4,7 @@ import { api } from '../api'
 import type { Goal, WardStats } from '../api'
 import { useApp } from '../appState'
 import BingoGrid from '../components/BingoGrid'
+import { longDate } from '../text'
 
 export default function HomePage() {
   const { card, session } = useApp()
@@ -17,11 +18,17 @@ export default function HomePage() {
   const cardLink = session ? (session.kind === 'person' ? '/card' : '/household') : '/signin'
   const picked = card.goals.find((g) => g.id === pickedId)
   const total = stats?.totalHouseholds ?? 0
-  const householdsDone = (goal: Goal) => stats?.goals[goal.id]?.householdsDone ?? 0
+  // Counted by cell, not by goal: after a space closes, a household may have filled it with either
+  // the original goal or its replacement.
+  const householdsDone = (goal: Goal) => stats?.cellHouseholdsDone[card.grid.indexOf(goal.id)] ?? 0
 
   const checklists = card.goals.filter((g) => g.kind === 'checklist')
   const counters = card.goals.filter((g) => g.kind === 'counter' && g.wardTarget)
-  const booksRead = checklists.reduce((sum, g) => sum + (stats?.goals[g.id]?.total ?? 0), 0)
+  // Goals that share a "total" label add up to one figure: both scripture checklists make "Books of scripture read".
+  const totals = new Map<string, number>()
+  for (const goal of card.goals) {
+    if (goal.total) totals.set(goal.total, (totals.get(goal.total) ?? 0) + (stats?.goals[goal.id]?.total ?? 0))
+  }
 
   return (
     <div className="home">
@@ -49,6 +56,7 @@ export default function HomePage() {
           <div className="panel ward-card-grid">
             <BingoGrid
               card={card}
+              cells={card.grid}
               cell={(goal) => {
                 const done = householdsDone(goal)
                 // Sequential tint: more households finished, deeper blue. The number carries the same fact.
@@ -70,7 +78,8 @@ export default function HomePage() {
               <p className="eyebrow">Selected space</p>
               <h2>{picked.title}</h2>
               <p>{picked.description}</p>
-              {stats && (
+              {picked.status === 'upcoming' && picked.opens && <p className="status">Opens on {longDate(picked.opens)}.</p>}
+              {stats && picked.status !== 'upcoming' && (
                 <div className="selected-tally">
                   <span className="big-number">{householdsDone(picked)}</span>
                   <span className="muted">of {total} households have finished this space</span>
@@ -86,8 +95,8 @@ export default function HomePage() {
             <div className="stats-head">
               <h2>How the ward is doing</h2>
               <p className="muted">
-                Totals only. No names, no individual cards. Finished spaces count once per household; scripture and
-                service counts are per person.
+                Totals only. No names, no individual cards. Finished spaces count once per household; scripture,
+                service and temple counts are per person.
               </p>
             </div>
 
@@ -95,7 +104,9 @@ export default function HomePage() {
               <Tile value={stats.householdsTakingPart} label="Households taking part" detail={`of ${stats.totalHouseholds} in the ward`} />
               <Tile value={stats.spacesFinished} label="Spaces finished" detail="across every household" />
               <Tile value={stats.bingos} label="Bingos" detail="five in a row, any direction" />
-              <Tile value={booksRead} label="Books of scripture read" detail="counted per person" />
+              {[...totals].map(([label, value]) => (
+                <Tile key={label} value={value} label={label} detail="so far this year" />
+              ))}
             </div>
 
             <div className="charts">

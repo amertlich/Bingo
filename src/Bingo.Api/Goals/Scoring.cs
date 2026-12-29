@@ -2,7 +2,7 @@ using Bingo.Api.Data;
 
 namespace Bingo.Api.Goals;
 
-/// <summary>One person's standing on one goal.</summary>
+/// <summary>One person's standing on one goal, or one household's on a goal it shares.</summary>
 public sealed record GoalProgress(bool Done, int Count, string[] Items)
 {
     public static readonly GoalProgress None = new(false, 0, []);
@@ -10,14 +10,14 @@ public sealed record GoalProgress(bool Done, int Count, string[] Items)
 
 /// <summary>
 /// The rules for what counts as done. Everything else (household cards, ward totals)
-/// is derived from these, so the stored rows stay plain facts about one person.
+/// is derived from these, so the stored rows stay plain facts about one person or household.
 /// </summary>
 public static class Scoring
 {
     /// <summary>Rows, columns and both diagonals of the 5x5 grid, as cell indexes.</summary>
     public static readonly int[][] Lines = BuildLines();
 
-    public static GoalProgress Evaluate(GoalDefinition goal, IEnumerable<Progress> rowsForGoal)
+    public static GoalProgress Evaluate(GoalDefinition goal, IEnumerable<IProgressFact> rowsForGoal)
     {
         switch (goal.Kind)
         {
@@ -41,11 +41,16 @@ public static class Scoring
         }
     }
 
-    public static Dictionary<string, GoalProgress> EvaluateAll(CardDefinition card, IEnumerable<Progress> rowsForPerson)
+    /// <summary>Progress on each of the given goals, from one person's or one household's rows.</summary>
+    public static Dictionary<string, GoalProgress> EvaluateAll(IEnumerable<GoalDefinition> goals, IEnumerable<IProgressFact> rows)
     {
-        var byGoal = rowsForPerson.ToLookup(r => r.GoalId, StringComparer.Ordinal);
-        return card.Goals.ToDictionary(g => g.Id, g => Evaluate(g, byGoal[g.Id]), StringComparer.Ordinal);
+        var byGoal = rows.ToLookup(r => r.GoalId, StringComparer.Ordinal);
+        return goals.ToDictionary(g => g.Id, g => Evaluate(g, byGoal[g.Id]), StringComparer.Ordinal);
     }
+
+    /// <summary>The lines whose five cells are all filled.</summary>
+    public static int[][] BingoLines(IReadOnlyList<bool> filled) =>
+        Lines.Where(line => line.All(i => filled[i])).ToArray();
 
     /// <summary>The lines that are complete. The free space always counts; an undecided space never does.</summary>
     public static int[][] BingoLines(string?[] grid, Func<string, bool> goalDone)
@@ -56,7 +61,7 @@ public static class Scoring
             GoalCatalog.FreeSpace => true,
             _ => goalDone(cell),
         }).ToArray();
-        return Lines.Where(line => line.All(i => filled[i])).ToArray();
+        return BingoLines(filled);
     }
 
     private static int[][] BuildLines()

@@ -2,12 +2,12 @@ import { useState } from 'react'
 import type { Goal, Member } from '../api'
 import { useApp } from '../appState'
 import BingoGrid from '../components/BingoGrid'
-import { Checklist, DoneStamp } from '../components/goalParts'
+import { Checklist, ClosedNote, Counter, DoneStamp } from '../components/goalParts'
 import { CheckIcon } from '../components/icons'
 import PinSheet from '../components/PinSheet'
 import Sheet from '../components/Sheet'
 import SignedInHeader from '../components/SignedInHeader'
-import { bingoText } from '../text'
+import { bingoText, longDate } from '../text'
 
 /** One person's own card. */
 export default function CardPage() {
@@ -19,8 +19,9 @@ export default function CardPage() {
   if (!me) return <p className="page-status">Loading…</p>
 
   const openGoal = card.goals.find((g) => g.id === openGoalId)
+  // A goal the household does together is logged for the household, whoever taps it.
   const change = (goal: Goal, body: Parameters<typeof setProgress>[2]) => {
-    void setProgress(me.id, goal.id, body).catch(() => undefined)
+    void setProgress(goal.scope === 'household' ? 'household' : me.id, goal.id, body).catch(() => undefined)
   }
 
   return (
@@ -34,16 +35,18 @@ export default function CardPage() {
 
       <BingoGrid
         card={card}
+        cells={me.cells.map((c) => c.goalId)}
         lines={me.bingoLines}
-        cell={(goal) => {
+        cell={(goal, index) => {
           const progress = me.progress[goal.id]
+          const done = me.cells[index].done
           return {
-            className: progress.done ? 'is-done' : '',
-            ariaLabel: `${goal.title}, ${progress.done ? 'done' : 'not done yet'}`,
+            className: done ? 'is-done' : '',
+            ariaLabel: `${goal.title}, ${done ? 'done' : 'not done yet'}`,
             footer: (
               <>
                 <span>{progressText(goal, progress.count)}</span>
-                {progress.done && <CheckIcon />}
+                {done && <CheckIcon />}
               </>
             ),
             onClick: () => setOpenGoalId(goal.id),
@@ -70,6 +73,9 @@ export default function CardPage() {
 function GoalControls({ goal, member, onChange }: { goal: Goal; member: Member; onChange: (body: { item?: string; done?: boolean; delta?: number }) => void }) {
   const progress = member.progress[goal.id]
 
+  if (goal.status === 'upcoming') return <p className="status">This space opens on {goal.opens ? longDate(goal.opens) : 'a later date'}.</p>
+  if (goal.status === 'closed') return <ClosedNote done={progress.done} />
+
   if (goal.kind === 'checklist') {
     const items = goal.items ?? []
     return (
@@ -84,16 +90,7 @@ function GoalControls({ goal, member, onChange }: { goal: Goal; member: Member; 
   if (goal.kind === 'counter') {
     return (
       <>
-        <div className="counter">
-          <div>
-            <div className="big-number">{progress.count}</div>
-            <div className="muted small">logged on your card</div>
-          </div>
-          <div className="counter-buttons">
-            <button type="button" className="round-button" aria-label="Remove one" disabled={progress.count === 0} onClick={() => onChange({ delta: -1 })}>−</button>
-            <button type="button" className="button button-primary" onClick={() => onChange({ delta: 1 })}>Add one</button>
-          </div>
-        </div>
+        <Counter progress={progress} caption={goal.scope === 'household' ? 'logged for your household' : 'logged on your card'} onChange={onChange} />
         {progress.done && <DoneStamp text="This space is done" />}
       </>
     )

@@ -9,6 +9,24 @@ export interface Goal {
   items: string[] | null
   completeWhen: string | null
   wardTarget: number | null
+  /** "household" for a goal the family does together: one tally for everyone, not one per person. */
+  scope: string | null
+  /** First and last day the goal can be marked, as "2027-02-25". Either can be missing. */
+  opens: string | null
+  closes: string | null
+  /** The goal that takes this one's place, after it closes, on cards that did not finish it. */
+  replacedBy: string | null
+  /** Goals sharing a label here are summed into one figure on the home page. */
+  total: string | null
+  status: 'upcoming' | 'open' | 'closed'
+}
+
+/** One of the 25 cells as a particular card shows it. */
+export interface Cell {
+  goalId: string | null
+  done: boolean
+  /** Member ids, on a household card. */
+  finishedBy: number[]
 }
 
 /** A grid cell is a goal id, "free", or null for a space that is not decided yet. */
@@ -29,6 +47,7 @@ export interface Member {
   firstName: string
   lastName: string
   progress: Record<string, GoalProgress>
+  cells: Cell[]
   doneCount: number
   bingoLines: number[][]
 }
@@ -39,6 +58,9 @@ export interface Household {
   members: Member[]
   /** Goal id to the ids of the members who finished it. */
   finishedBy: Record<string, number[]>
+  /** Progress on the goals the household does together. */
+  shared: Record<string, GoalProgress>
+  cells: Cell[]
   doneCount: number
   bingoLines: number[][]
 }
@@ -55,6 +77,8 @@ export interface WardStats {
   householdsTakingPart: number
   spacesFinished: number
   bingos: number
+  /** For each of the 25 cells, how many households have filled it. */
+  cellHouseholdsDone: number[]
   goals: Record<string, GoalStats>
 }
 
@@ -120,5 +144,7 @@ export const api = {
   household: () => request<Household>('GET', '/household'),
   setProgress: (personId: number, goalId: string, change: ProgressChange) =>
     request<Household>('PUT', `/people/${personId}/progress/${encodeURIComponent(goalId)}`, change),
+  setHouseholdProgress: (goalId: string, change: ProgressChange) =>
+    request<Household>('PUT', `/household/progress/${encodeURIComponent(goalId)}`, change),
   addMember: (firstName: string, pin: string) => request<Household>('POST', '/household/members', { firstName, pin }),
 }

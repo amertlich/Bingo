@@ -22,7 +22,7 @@ public class ApiTests : IAsyncLifetime
     public async Task Card_and_stats_are_public()
     {
         var client = _app.CreateClient();
-        var card = await client.GetFromJsonAsync<CardDefinition>("/api/card", GoalCatalog.JsonOptions);
+        var card = await client.GetFromJsonAsync<CardView>("/api/card", GoalCatalog.JsonOptions);
         Assert.Equal(25, card!.Grid.Length);
         Assert.Contains(card.Goals, g => g.Id == "bom" && g.Kind == GoalKind.Checklist);
 
@@ -291,6 +291,99 @@ public class ApiTests : IAsyncLifetime
         await client.DeleteAsync("/api/session");
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/session")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/household")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Family_home_evening_is_counted_once_for_the_household()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+
+        await client.PutAsJsonAsync("/api/household/progress/fhe", new { delta = 1 });
+        var household = await BingoApp.ReadHouseholdAsync(
+            await client.PutAsJsonAsync("/api/household/progress/fhe", new { delta = 1 }));
+
+        Assert.Equal(2, household.Shared["fhe"].Count);
+        Assert.All(household.Members, m => Assert.Equal(2, m.Progress["fhe"].Count));
+        Assert.Contains(household.Cells, c => c.GoalId == "fhe" && c.Done);
+        Assert.Contains(household.Members[0].Cells, c => c.GoalId == "fhe" && c.Done);
+
+        var stats = await _app.CreateClient().GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
+        Assert.Equal(2, stats!.Goals["fhe"].Total);
+        Assert.Equal(1, stats.Goals["fhe"].HouseholdsDone);
+
+        var asOnePerson = await client.PutAsJsonAsync($"/api/people/{marta}/progress/fhe", new { delta = 1 });
+        Assert.Equal(HttpStatusCode.BadRequest, asOnePerson.StatusCode);
+        var personalGoalAsHousehold = await client.PutAsJsonAsync("/api/household/progress/hunt", new { done = true });
+        Assert.Equal(HttpStatusCode.BadRequest, personalGoalAsHousehold.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_space_cannot_be_marked_before_it_opens()
+    {
+        _app.Clock.GoTo(2027, 1, 15);
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+
+        var card = await client.GetFromJsonAsync<CardView>("/api/card", GoalCatalog.JsonOptions);
+        Assert.Equal(GoalStatus.Upcoming, card!.Goals.Single(g => g.Id == "openhouse").Status);
+
+        var early = await client.PutAsJsonAsync($"/api/people/{marta}/progress/openhouse", new { item = "Salt Lake Temple", done = true });
+        Assert.Equal(HttpStatusCode.BadRequest, early.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_closing_date_includes_the_whole_last_day_in_utah()
+    {
+        // 05:00 UTC on October 2 is still the evening of October 1 in Utah.
+        _app.Clock.Now = new DateTimeOffset(2027, 10, 2, 5, 0, 0, TimeSpan.Zero);
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+
+        var lastEvening = await client.PutAsJsonAsync($"/api/people/{marta}/progress/openhouse", new { item = "Salt Lake Temple", done = true });
+        Assert.Equal(HttpStatusCode.OK, lastEvening.StatusCode);
+    }
+
+    [Fact]
+    public async Task After_the_open_house_closes_those_who_went_keep_it_and_the_rest_get_the_replacement()
+    {
+        var marta = await _app.PersonIdAsync("Marta");
+        var grace = await _app.PersonIdAsync("Grace");
+        var june = await _app.SignedInAsAsync("Marta", "0385");
+        await june.PutAsJsonAsync($"/api/people/{marta}/progress/openhouse", new { item = "Salt Lake Temple", done = true });
+        var tooSoon = await june.PutAsJsonAsync($"/api/people/{marta}/progress/visitorcenter", new { done = true });
+        Assert.Equal(HttpStatusCode.BadRequest, tooSoon.StatusCode);
+
+        _app.Clock.GoTo(2027, 10, 2);
+
+        // The Jensens went: their household card keeps the open house, and it can no longer change.
+        var jensens = await _app.SignedInAsAsync("Marta", "0385");
+        var jensenCard = await BingoApp.ReadHouseholdAsync(await jensens.GetAsync("/api/household"));
+        var space = Array.FindIndex(jensenCard.Cells, c => c.GoalId == "openhouse");
+        Assert.True(jensenCard.Cells[space].Done);
+        Assert.Equal([marta], jensenCard.Cells[space].FinishedBy);
+        var undo = await jensens.PutAsJsonAsync($"/api/people/{marta}/progress/openhouse", new { item = "Salt Lake Temple", done = false });
+        Assert.Equal(HttpStatusCode.BadRequest, undo.StatusCode);
+
+        // Sam did not go himself, so his own card has the replacement in that space.
+        var sam = jensenCard.Members.Single(m => m.FirstName == "Sam");
+        Assert.Equal("visitorcenter", sam.Cells[space].GoalId);
+        Assert.False(sam.Cells[space].Done);
+
+        // The Okafors did not go: the replacement is on their household card and can be marked.
+        var okafors = await _app.SignedInAsAsync("Grace", "0590");
+        var okaforCard = await BingoApp.ReadHouseholdAsync(await okafors.GetAsync("/api/household"));
+        Assert.Equal("visitorcenter", okaforCard.Cells[space].GoalId);
+        okaforCard = await BingoApp.ReadHouseholdAsync(
+            await okafors.PutAsJsonAsync($"/api/people/{grace}/progress/visitorcenter", new { done = true }));
+        Assert.True(okaforCard.Cells[space].Done);
+
+        // The ward card shows the replacement, and both households count as having filled the space.
+        var anyone = _app.CreateClient();
+        var card = await anyone.GetFromJsonAsync<CardView>("/api/card", GoalCatalog.JsonOptions);
+        Assert.Equal("visitorcenter", card!.Grid[space]);
+        var stats = await anyone.GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
+        Assert.Equal(2, stats!.CellHouseholdsDone[space]);
     }
 
     [Fact]

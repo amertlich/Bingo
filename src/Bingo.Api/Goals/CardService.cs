@@ -3,23 +3,33 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bingo.Api.Goals;
 
+/// <summary>
+/// One of the 25 cells as a particular card shows it. GoalId is "free", null for a space not yet
+/// decided, or the goal in play there, which is the replacement when the original closed unfinished.
+/// </summary>
+public sealed record CellView(string? GoalId, bool Done, int[] FinishedBy);
+
 public sealed record MemberView(
     int Id,
     string FirstName,
     string LastName,
     Dictionary<string, GoalProgress> Progress,
+    CellView[] Cells,
     int DoneCount,
     int[][] BingoLines);
 
 /// <summary>
 /// A household's card. A space is filled for the household as soon as one member finishes it;
-/// FinishedBy lists who, so the card can show their initials.
+/// FinishedBy lists who, so the card can show their initials. Shared holds the goals the household
+/// does together, which have one tally for everyone.
 /// </summary>
 public sealed record HouseholdView(
     int Id,
     string Name,
     MemberView[] Members,
     Dictionary<string, int[]> FinishedBy,
+    Dictionary<string, GoalProgress> Shared,
+    CellView[] Cells,
     int DoneCount,
     int[][] BingoLines);
 
@@ -27,32 +37,47 @@ public sealed record GoalStats(int HouseholdsDone, int PeopleDone, int Total, Di
 
 /// <summary>
 /// Ward totals, with no names. Completion figures count a household once however many of its
-/// members finished; counts and totals (books read, acts of service) are per person.
+/// members finished; counts and totals (books read, acts of service) are per person, except for
+/// goals a household does together, which are counted once per household.
 /// </summary>
 public sealed record WardStats(
     int TotalHouseholds,
     int HouseholdsTakingPart,
     int SpacesFinished,
     int Bingos,
+    int[] CellHouseholdsDone,
     Dictionary<string, GoalStats> Goals);
 
-public sealed class CardService(BingoDb db, GoalCatalog catalog)
+/// <summary>The card as it stands today, for anyone: each goal with whether it can be marked yet.</summary>
+public sealed record GoalView(
+    string Id, string Label, string Title, string Description, GoalKind Kind, string[]? Items, string? CompleteWhen,
+    int? WardTarget, string? Scope, DateOnly? Opens, DateOnly? Closes, string? ReplacedBy, string? Total, GoalStatus Status);
+
+public sealed record CardView(int Year, string?[] Grid, GoalView[] Goals);
+
+public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider clock)
 {
+    /// <summary>The card with nobody's progress applied, so a closed goal shows its replacement.</summary>
+    public CardView GetCard()
+    {
+        var today = catalog.Today(clock);
+        var card = catalog.Card;
+        var grid = card.Grid.Select(id => id is null or GoalCatalog.FreeSpace ? id : catalog.Effective(catalog.Find(id)!, false, today).Id).ToArray();
+        var goals = card.Goals.Select(g => new GoalView(g.Id, g.Label, g.Title, g.Description, g.Kind, g.Items, g.CompleteWhen,
+            g.WardTarget, g.Scope, g.Opens, g.Closes, g.ReplacedBy, g.Total, GoalCatalog.StatusOf(g, today))).ToArray();
+        return new CardView(card.Year, grid, goals);
+    }
+
     public async Task<HouseholdView?> GetHouseholdAsync(int householdId, CancellationToken ct = default)
     {
-        var household = await db.Households.AsNoTracking()
-            .Include(h => h.People).ThenInclude(p => p.Progress)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(h => h.Id == householdId, ct);
-        return household is null ? null : Build(household);
+        var household = await Households().FirstOrDefaultAsync(h => h.Id == householdId, ct);
+        return household is null ? null : Build(household, catalog.Today(clock));
     }
 
     public async Task<WardStats> GetWardStatsAsync(CancellationToken ct = default)
     {
-        var households = await db.Households.AsNoTracking()
-            .Include(h => h.People).ThenInclude(p => p.Progress)
-            .AsSplitQuery()
-            .ToListAsync(ct);
+        var households = await Households().ToListAsync(ct);
+        var today = catalog.Today(clock);
 
         var card = catalog.Card;
         var householdsDone = card.Goals.ToDictionary(g => g.Id, _ => 0);
@@ -60,24 +85,29 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog)
         var totals = card.Goals.ToDictionary(g => g.Id, _ => 0);
         var items = card.Goals.Where(g => g.Kind == GoalKind.Checklist)
             .ToDictionary(g => g.Id, g => g.Items!.ToDictionary(i => i, _ => 0));
+        var cellsDone = new int[GoalCatalog.GridSize];
 
         int takingPart = 0, spaces = 0, bingos = 0;
         foreach (var household in households)
         {
-            var view = Build(household);
-            if (household.People.Any(p => p.Progress.Any(r => r.Count > 0))) takingPart++;
+            var view = Build(household, today);
+            if (household.Progress.Any(r => r.Count > 0) || household.People.Any(p => p.Progress.Any(r => r.Count > 0))) takingPart++;
             spaces += view.DoneCount;
             bingos += view.BingoLines.Length;
+            for (var i = 0; i < view.Cells.Length; i++)
+                if (view.Cells[i].Done && view.Cells[i].GoalId != GoalCatalog.FreeSpace) cellsDone[i]++;
 
             foreach (var goal in card.Goals)
             {
-                if (view.FinishedBy[goal.Id].Length > 0) householdsDone[goal.Id]++;
-                foreach (var member in view.Members)
+                // A goal the household does together has one tally, so it is added once here,
+                // not once for each member.
+                var tallies = goal.ForHousehold ? [view.Shared[goal.Id]] : view.Members.Select(m => m.Progress[goal.Id]).ToArray();
+                if (tallies.Any(t => t.Done)) householdsDone[goal.Id]++;
+                foreach (var tally in tallies)
                 {
-                    var progress = member.Progress[goal.Id];
-                    if (progress.Done) peopleDone[goal.Id]++;
-                    totals[goal.Id] += progress.Count;
-                    foreach (var item in progress.Items) items[goal.Id][item]++;
+                    if (tally.Done && !goal.ForHousehold) peopleDone[goal.Id]++;
+                    totals[goal.Id] += tally.Count;
+                    foreach (var item in tally.Items) items[goal.Id][item]++;
                 }
             }
         }
@@ -85,28 +115,54 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog)
         var goals = card.Goals.ToDictionary(
             g => g.Id,
             g => new GoalStats(householdsDone[g.Id], peopleDone[g.Id], totals[g.Id], items.GetValueOrDefault(g.Id)));
-        return new WardStats(households.Count, takingPart, spaces, bingos, goals);
+        return new WardStats(households.Count, takingPart, spaces, bingos, cellsDone, goals);
     }
 
-    private HouseholdView Build(Household household)
+    private IQueryable<Household> Households() => db.Households.AsNoTracking()
+        .Include(h => h.Progress)
+        .Include(h => h.People).ThenInclude(p => p.Progress)
+        .AsSplitQuery();
+
+    private HouseholdView Build(Household household, DateOnly today)
     {
         var card = catalog.Card;
+        var personal = card.Goals.Where(g => !g.ForHousehold).ToArray();
+        var shared = Scoring.EvaluateAll(card.Goals.Where(g => g.ForHousehold), household.Progress);
+
         var members = household.People
             .OrderBy(p => p.Id)
             .Select(p =>
             {
-                var progress = Scoring.EvaluateAll(card, p.Progress);
-                var lines = Scoring.BingoLines(card.Grid, id => progress[id].Done);
-                return new MemberView(p.Id, p.FirstName, p.LastName, progress, progress.Values.Count(g => g.Done), lines);
+                // A shared goal shows the household's tally on every member's card.
+                var progress = Scoring.EvaluateAll(personal, p.Progress);
+                foreach (var (goalId, tally) in shared) progress[goalId] = tally;
+                var cells = Cells(today, id => progress[id].Done, _ => []);
+                return new MemberView(p.Id, p.FirstName, p.LastName, progress, cells,
+                    cells.Count(Counts), Scoring.BingoLines(cells.Select(c => c.Done).ToArray()));
             })
             .ToArray();
 
         var finishedBy = card.Goals.ToDictionary(
             g => g.Id,
-            g => members.Where(m => m.Progress[g.Id].Done).Select(m => m.Id).ToArray());
-        var householdLines = Scoring.BingoLines(card.Grid, id => finishedBy[id].Length > 0);
+            g => g.ForHousehold ? [] : members.Where(m => m.Progress[g.Id].Done).Select(m => m.Id).ToArray());
+        bool Done(string id) => shared.TryGetValue(id, out var tally) ? tally.Done : finishedBy[id].Length > 0;
 
-        return new HouseholdView(household.Id, household.Name, members, finishedBy,
-            finishedBy.Values.Count(ids => ids.Length > 0), householdLines);
+        var householdCells = Cells(today, Done, id => finishedBy[id]);
+        return new HouseholdView(household.Id, household.Name, members, finishedBy, shared, householdCells,
+            householdCells.Count(Counts), Scoring.BingoLines(householdCells.Select(c => c.Done).ToArray()));
     }
+
+    private static bool Counts(CellView cell) => cell.Done && cell.GoalId != GoalCatalog.FreeSpace;
+
+    /// <summary>Works out what each grid cell shows for one card, given which goals that card has finished.</summary>
+    private CellView[] Cells(DateOnly today, Func<string, bool> done, Func<string, int[]> finishedBy) =>
+        catalog.Card.Grid.Select(id =>
+        {
+            if (id is null) return new CellView(null, false, []);
+            if (id == GoalCatalog.FreeSpace) return new CellView(id, true, []);
+
+            var goal = catalog.Effective(catalog.Find(id)!, done(id), today);
+            var open = GoalCatalog.StatusOf(goal, today) != GoalStatus.Upcoming;
+            return new CellView(goal.Id, open && done(goal.Id), finishedBy(goal.Id));
+        }).ToArray();
 }

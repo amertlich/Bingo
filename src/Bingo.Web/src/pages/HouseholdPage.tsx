@@ -3,12 +3,12 @@ import type { FormEvent } from 'react'
 import type { Goal, Household, Member } from '../api'
 import { useApp } from '../appState'
 import BingoGrid from '../components/BingoGrid'
-import { Checklist } from '../components/goalParts'
+import { Checklist, ClosedNote, Counter } from '../components/goalParts'
 import { CheckIcon } from '../components/icons'
 import PinSheet from '../components/PinSheet'
 import Sheet from '../components/Sheet'
 import SignedInHeader from '../components/SignedInHeader'
-import { bingoText } from '../text'
+import { bingoText, longDate } from '../text'
 
 const MAX_CHIPS = 3
 
@@ -25,7 +25,9 @@ export default function HouseholdPage() {
 
   const openGoal = card.goals.find((g) => g.id === openGoalId)
   const byId = new Map(household.members.map((m) => [m.id, m]))
-  const finishers = (goal: Goal) => household.finishedBy[goal.id].map((id) => byId.get(id)!).filter(Boolean)
+  const named = (ids: number[]) => ids.map((id) => byId.get(id)!).filter(Boolean)
+  const shared = (goal: Goal) => goal.scope === 'household'
+  const goalDone = (goal: Goal) => (shared(goal) ? household.shared[goal.id].done : household.finishedBy[goal.id].length > 0)
 
   return (
     <div className="phone-page">
@@ -43,20 +45,25 @@ export default function HouseholdPage() {
 
       <BingoGrid
         card={card}
+        cells={household.cells.map((c) => c.goalId)}
         lines={household.bingoLines}
-        cell={(goal) => {
-          const done = finishers(goal)
+        cell={(goal, index) => {
+          const cell = household.cells[index]
+          const done = named(cell.finishedBy)
           const shown = done.length > MAX_CHIPS ? done.slice(0, MAX_CHIPS - 1) : done
-          const best = goal.kind === 'checklist' && done.length === 0 ? Math.max(0, ...household.members.map((m) => m.progress[goal.id].count)) : 0
+          const best = goal.kind === 'checklist' && !cell.done ? Math.max(0, ...household.members.map((m) => m.progress[goal.id].count)) : 0
+          // A shared goal has no one person to credit, so it shows the household's count.
+          const sharedCount = shared(goal) && goal.kind === 'counter' ? household.shared[goal.id].count : 0
           return {
-            className: done.length > 0 ? 'is-done' : '',
-            ariaLabel: `${goal.title}, ${done.length > 0 ? `done by ${listNames(done)}` : 'not done yet'}`,
+            className: cell.done ? 'is-done' : '',
+            ariaLabel: `${goal.title}, ${cell.done ? (done.length > 0 ? `done by ${listNames(done)}` : 'done') : 'not done yet'}`,
             footer: (
               <>
                 <span className="chips">
                   {shown.map((member) => <span key={member.id} className="chip chip-small">{letter(member)}</span>)}
                   {done.length > shown.length && <span className="chip chip-small">+{done.length - shown.length}</span>}
                   {best > 0 && <span>{best}/{goal.items?.length ?? 0}</span>}
+                  {sharedCount > 0 && <span>{sharedCount}</span>}
                 </span>
               </>
             ),
@@ -79,16 +86,12 @@ export default function HouseholdPage() {
 
       {openGoal && (
         <Sheet title={openGoal.title} description={openGoal.description} onClose={() => setOpenGoalId(null)}>
-          <p className={`status${finishers(openGoal).length > 0 ? ' status-done' : ''}`}>
-            {finishers(openGoal).length > 0
-              ? `Done for the household: ${listNames(finishers(openGoal))}`
-              : 'Not done yet. One person finishing it counts for everyone.'}
-          </p>
+          <HouseholdStatus goal={openGoal} done={goalDone(openGoal)} finishers={named(household.finishedBy[openGoal.id])} />
           <HouseholdControls
             goal={openGoal}
             household={household}
             startWith={session?.personId ?? null}
-            onChange={(personId, body) => void setProgress(personId, openGoal.id, body).catch(() => undefined)}
+            onChange={(who, body) => void setProgress(who, openGoal.id, body).catch(() => undefined)}
           />
         </Sheet>
       )}
@@ -103,12 +106,39 @@ interface ControlsProps {
   household: Household
   /** Whose checklist to show first: the person who is signed in, if any. */
   startWith: number | null
-  onChange: (personId: number, body: { item?: string; done?: boolean; delta?: number }) => void
+  onChange: (who: number | 'household', body: { item?: string; done?: boolean; delta?: number }) => void
+}
+
+function HouseholdStatus({ goal, done, finishers }: { goal: Goal; done: boolean; finishers: Member[] }) {
+  if (goal.status !== 'open') return null
+  if (!done) {
+    return <p className="status">{goal.scope === 'household' ? 'Not done yet.' : 'Not done yet. One person finishing it counts for everyone.'}</p>
+  }
+  return <p className="status status-done">{finishers.length > 0 ? `Done for the household: ${listNames(finishers)}` : 'Done for the household'}</p>
 }
 
 function HouseholdControls({ goal, household, startWith, onChange }: ControlsProps) {
   const [whoId, setWhoId] = useState(startWith ?? household.members[0]?.id)
   const members = household.members
+
+  if (goal.status === 'upcoming') return <p className="status">This space opens on {goal.opens ? longDate(goal.opens) : 'a later date'}.</p>
+  if (goal.status === 'closed') {
+    return <ClosedNote done={goal.scope === 'household' ? household.shared[goal.id].done : household.finishedBy[goal.id].length > 0} />
+  }
+
+  // Something the family does together has one tally, so there is nobody to pick.
+  if (goal.scope === 'household') {
+    const progress = household.shared[goal.id]
+    if (goal.kind === 'counter') return <Counter progress={progress} caption="logged for your household" onChange={(body) => onChange('household', body)} />
+    if (goal.kind === 'checklist') {
+      return <Checklist items={goal.items ?? []} ticked={progress.items} onToggle={(item, done) => onChange('household', { item, done })} />
+    }
+    return (
+      <button type="button" className="button button-primary button-large" onClick={() => onChange('household', { done: !progress.done })}>
+        {progress.done ? 'Undo' : 'Mark as done'}
+      </button>
+    )
+  }
 
   if (goal.kind === 'checklist') {
     const items = goal.items ?? []

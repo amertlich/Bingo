@@ -44,16 +44,33 @@ soon"). A goal has one of three kinds:
 | `checklist` | Tick items off a list | Every item, or any one item with `"completeWhen": "any"` |
 | `counter` | Add to a running count | After the first one |
 
+A goal can also carry these optional settings:
+
+| Setting | What it does |
+| --- | --- |
+| `"scope": "household"` | Something a family does together, such as family home evening. It has one tally for the household, not one per person. |
+| `"opens": "2027-02-25"` | The space shows "Opens Feb 25" and cannot be marked until that day. |
+| `"closes": "2027-10-01"` | The last day the space can be marked. After it, what was marked stays and nothing can change. |
+| `"replacedBy": "other-goal"` | After the closing date, a card that did not finish the space gets the other goal in its place. A card that did finish keeps the original. The other goal is listed under `goals` but not placed on the grid. |
+| `"total": "Temple visits"` | Adds the goal's count to a figure with that label on the home page. Goals sharing a label are summed. |
+
+Dates are whole days in the ward's time zone, set by `timeZone` at the top of the file.
+
+To release a new space, replace a `null` in the grid with a goal id and add the goal; give it an
+`opens` date to announce it ahead of time.
+
 Changing the file needs a restart. Removing a goal or checklist item hides its progress without
 deleting it.
 
 ## How progress is stored
 
 The database holds plain facts about one person: a goal ticked, a checklist item ticked, or a
-count. Everything else is worked out from those rows when it is asked for:
+count. Goals a household does together are kept the same way, once for the household. Everything
+else is worked out from those rows when it is asked for:
 
 - A household's space is filled as soon as one member finishes it.
-- Ward completion figures count a household once; counts (books read, acts of service) are per person.
+- Ward completion figures count a household once; counts (books read, acts of service) are per
+  person, except for household goals, which are counted once per household.
 
 So the metrics on the home page can change without migrating data.
 

@@ -9,7 +9,8 @@ export interface AppState {
   error: string | null
   signedIn: (session: Session) => Promise<void>
   signOut: () => Promise<void>
-  setProgress: (personId: number, goalId: string, change: ProgressChange) => Promise<void>
+  /** Pass 'household' for a goal the household does together. */
+  setProgress: (who: number | 'household', goalId: string, change: ProgressChange) => Promise<void>
   addMember: (firstName: string, pin: string) => Promise<void>
   clearError: () => void
 }

@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\src\Bingo.Api\goals.json" Link="goals.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Bingo.Api\Bingo.Api.csproj" />
   </ItemGroup>
 

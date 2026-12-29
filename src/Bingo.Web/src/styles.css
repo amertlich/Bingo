@@ -978,3 +978,14 @@ button:disabled {
   align-items: center;
   justify-content: center;
 }
+
+/* A space whose opening date has not arrived: on the card, but visibly not in play yet. */
+.cell-goal.is-upcoming {
+  background: transparent;
+  border: 1.5px dashed var(--line-strong);
+  color: var(--muted);
+}
+
+.cell-opens {
+  font-weight: 600;
+}
