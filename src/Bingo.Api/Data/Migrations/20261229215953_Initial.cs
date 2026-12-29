@@ -19,6 +19,7 @@ namespace Bingo.Api.Data.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     Name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false, collation: "NOCASE"),
                     PinHash = table.Column<string>(type: "TEXT", nullable: false),
+                    PinVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     FailedPinAttempts = table.Column<int>(type: "INTEGER", nullable: false),
                     LockedUntilUtc = table.Column<DateTime>(type: "TEXT", nullable: true)
                 },
@@ -37,6 +38,7 @@ namespace Bingo.Api.Data.Migrations
                     FirstName = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false, collation: "NOCASE"),
                     LastName = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false, collation: "NOCASE"),
                     PinHash = table.Column<string>(type: "TEXT", nullable: false),
+                    PinVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     FailedPinAttempts = table.Column<int>(type: "INTEGER", nullable: false),
                     LockedUntilUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     AddedInApp = table.Column<bool>(type: "INTEGER", nullable: false),

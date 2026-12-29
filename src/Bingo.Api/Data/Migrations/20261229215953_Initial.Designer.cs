@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Bingo.Api.Data.Migrations
 {
     [DbContext(typeof(BingoDb))]
-    [Migration("20261229211132_PinVersion")]
-    partial class PinVersion
+    [Migration("20261229215953_Initial")]
+    partial class Initial
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
