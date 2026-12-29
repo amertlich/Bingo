@@ -10,7 +10,7 @@ household shares one, and the home page shows anonymous ward totals.
 
 ## Run it locally
 
-Needs the .NET 10 SDK and Node 22.
+Needs the .NET 11 SDK and Node 22.
 
 ```sh
 # Terminal 1: the API on http://localhost:5140

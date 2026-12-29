@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - 'main'
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -18,24 +19,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up .NET Core
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: src/Bingo.Web/package-lock.json
+
+      # The project targets .NET 11. The App Service's .NET version must be 11 as well.
+      - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '11'
+          dotnet-version: '11.0.x'
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      # The API serves the React app from its wwwroot, so the web app is built first:
+      # Vite writes its output to src/Bingo.Api/wwwroot.
+      - name: Build the web app
+        working-directory: src/Bingo.Web
+        run: |
+          npm ci
+          npm run lint
+          npm run build
 
+      - name: Test
+        run: dotnet test --configuration Release
+
+      # Publish the API project only. Publishing the whole solution would put the test
+      # project's files in the same folder.
       - name: dotnet publish
-        run: dotnet publish -c Release -o ${{env.DOTNET_ROOT}}/myapp
+        run: dotnet publish src/Bingo.Api --configuration Release --output ${{ runner.temp }}/myapp
+
+      - name: Check the published app includes the web app
+        run: test -f ${{ runner.temp }}/myapp/wwwroot/index.html && test -f ${{ runner.temp }}/myapp/goals.json
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          path: ${{ runner.temp }}/myapp
 
   deploy:
+    # Pull requests are built and tested but never deployed.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     needs: build
     permissions:
@@ -62,4 +87,3 @@ jobs:
           app-name: 'spring-creek-bingo'
           slot-name: 'Production'
           package: .
-          
