@@ -2,17 +2,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bingo.Api.Data;
 
-public class Household
+/// <summary>The columns sign-in needs, shared by people and households.</summary>
+public interface IPinHolder
+{
+    int Id { get; }
+    string PinHash { get; }
+    /// <summary>Goes up each time the PIN changes; sessions opened with an older PIN are refused.</summary>
+    int PinVersion { get; }
+    int FailedPinAttempts { get; }
+    DateTime? LockedUntilUtc { get; }
+}
+
+public class Household : IPinHolder
 {
     public int Id { get; set; }
     public required string Name { get; set; }
     public required string PinHash { get; set; }
+    public int PinVersion { get; set; }
     public int FailedPinAttempts { get; set; }
     public DateTime? LockedUntilUtc { get; set; }
     public List<Person> People { get; set; } = [];
 }
 
-public class Person
+public class Person : IPinHolder
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -20,6 +32,7 @@ public class Person
     public required string FirstName { get; set; }
     public required string LastName { get; set; }
     public required string PinHash { get; set; }
+    public int PinVersion { get; set; }
     public int FailedPinAttempts { get; set; }
     public DateTime? LockedUntilUtc { get; set; }
     /// <summary>True when a household added this person themselves rather than the ward list.</summary>

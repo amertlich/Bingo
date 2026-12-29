@@ -4,6 +4,7 @@ using Bingo.Api.Goals;
 using Bingo.Api.Import;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bingo.Api.Tests;
@@ -36,7 +37,8 @@ public sealed class BingoApp : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Bingo:DataDirectory", _dataDirectory);
-        builder.UseSetting("Bingo:LookupsPerMinute", "100000");
+        builder.UseSetting("Bingo:SearchesPerMinute", "100000");
+        builder.UseSetting("Bingo:SignInsPerMinute", "100000");
     }
 
     public async Task SeedAsync()
@@ -58,6 +60,16 @@ public sealed class BingoApp : WebApplicationFactory<Program>
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
         return await Task.FromResult(db.Households.Single(h => h.Name == name).Id);
+    }
+
+    public async Task<string?> JournalModeAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
+        await db.Database.OpenConnectionAsync();
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "PRAGMA journal_mode;";
+        return await command.ExecuteScalarAsync() as string;
     }
 
     /// <summary>A client with its own cookie jar, signed in as one person.</summary>

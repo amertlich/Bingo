@@ -32,47 +32,60 @@ public static class HouseholdEndpoints
             HttpContext http, BingoDb db, GoalCatalog catalog, CardService cards, TimeProvider clock, CancellationToken ct) =>
         {
             var user = SessionUser.From(http.User)!;
-            var person = await db.People.FirstOrDefaultAsync(p => p.Id == personId && p.HouseholdId == user.HouseholdId, ct);
-            if (person is null) return Results.NotFound();
+            var inHousehold = await db.People.AnyAsync(p => p.Id == personId && p.HouseholdId == user.HouseholdId, ct);
+            if (!inHousehold) return Results.NotFound();
 
             var goal = catalog.Find(goalId);
             if (goal is null) return Results.NotFound();
 
-            string itemKey = "";
-            int? newCount;
+            var itemKey = "";
             switch (goal.Kind)
             {
                 case GoalKind.Checklist:
                     if (request.Item is null || !goal.Items!.Contains(request.Item) || request.Done is null)
                         return Bad("Send the item and whether it is done.");
                     itemKey = request.Item;
-                    newCount = request.Done.Value ? 1 : 0;
                     break;
                 case GoalKind.Counter:
                     if (request.Delta is null or 0) return Bad("Send how much to add or remove.");
-                    newCount = null;
                     break;
                 default:
                     if (request.Done is null) return Bad("Send whether it is done.");
-                    newCount = request.Done.Value ? 1 : 0;
                     break;
             }
 
-            var row = await db.Progress.FirstOrDefaultAsync(r => r.PersonId == personId && r.GoalId == goalId && r.ItemKey == itemKey, ct);
-            var count = newCount ?? Math.Clamp((row?.Count ?? 0) + request.Delta!.Value, 0, MaxCount);
-
-            if (count == 0)
+            // Each change is one statement, so the database applies taps that arrive together one after
+            // another. Reading the row, changing it here and saving it would let them overwrite each other.
+            var now = clock.GetUtcNow().UtcDateTime;
+            if (goal.Kind == GoalKind.Counter)
             {
-                if (row is not null) db.Progress.Remove(row);
+                var delta = request.Delta!.Value;
+                await db.Database.ExecuteSqlAsync($"""
+                    INSERT INTO Progress (PersonId, GoalId, ItemKey, Count, UpdatedUtc)
+                    VALUES ({personId}, {goalId}, {itemKey}, MAX(0, MIN({MaxCount}, {delta})), {now})
+                    ON CONFLICT (PersonId, GoalId, ItemKey) DO UPDATE SET
+                        Count = MAX(0, MIN({MaxCount}, Count + {delta})),
+                        UpdatedUtc = excluded.UpdatedUtc
+                    """, ct);
+            }
+            else if (request.Done!.Value)
+            {
+                await db.Database.ExecuteSqlAsync($"""
+                    INSERT INTO Progress (PersonId, GoalId, ItemKey, Count, UpdatedUtc)
+                    VALUES ({personId}, {goalId}, {itemKey}, 1, {now})
+                    ON CONFLICT (PersonId, GoalId, ItemKey) DO UPDATE SET Count = 1, UpdatedUtc = excluded.UpdatedUtc
+                    """, ct);
             }
             else
             {
-                row ??= db.Progress.Add(new Progress { PersonId = personId, GoalId = goalId, ItemKey = itemKey }).Entity;
-                row.Count = count;
-                row.UpdatedUtc = clock.GetUtcNow().UtcDateTime;
+                await db.Database.ExecuteSqlAsync(
+                    $"UPDATE Progress SET Count = 0 WHERE PersonId = {personId} AND GoalId = {goalId} AND ItemKey = {itemKey}", ct);
             }
 
-            await db.SaveChangesAsync(ct);
+            // A row at zero says nothing, so it is not kept.
+            await db.Database.ExecuteSqlAsync(
+                $"DELETE FROM Progress WHERE PersonId = {personId} AND GoalId = {goalId} AND ItemKey = {itemKey} AND Count <= 0", ct);
+
             return Results.Ok(await cards.GetHouseholdAsync(user.HouseholdId, ct));
         });
 

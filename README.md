@@ -81,8 +81,14 @@ their card and their household's card; a household PIN opens the household card 
 signed in to a household can mark progress for its members and add someone the list missed.
 
 PINs are hashed, but with only 10,000 possibilities the hash is not what protects them. Five
-wrong PINs lock that name for 15 minutes, and the name search and sign-in are rate limited per
-address.
+wrong PINs lock that name for 15 minutes; the count is kept in the database, so guesses sent at
+the same moment cannot slip past it.
+
+Changing a PIN asks for the current one and signs out every other device that used the old PIN.
+
+The name search and sign-in are also limited per address (`Bingo:SearchesPerMinute`,
+`Bingo:SignInsPerMinute`). The limits are generous because a whole congregation on the
+meetinghouse Wi-Fi shares one address.
 
 ## Deploying to Azure App Service
 
@@ -98,5 +104,9 @@ which survives deploys; set `Bingo__DataDirectory` to move it. Put the two CSV f
 SQLite on App Service has two limits to respect:
 
 - Run a single instance. Do not scale out.
-- `/home` is a network share. The app turns off SQLite's WAL mode for that reason. Test a few
-  people marking spaces at once on the real App Service early, and move to Azure SQL if writes fail.
+- `/home` is a network share. The app keeps SQLite out of WAL mode for that reason and logs an
+  error at startup if it cannot. Test a few people marking spaces at once on the real App Service
+  early, and move to Azure SQL if writes fail.
+
+The per-address limits rely on App Service passing the caller's address in `X-Forwarded-For`.
+After the first deploy, check that sign-in attempts from two networks are counted separately.

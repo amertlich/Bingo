@@ -10,6 +10,7 @@ interface Props {
 }
 
 export default function PinSheet({ household, onClose }: Props) {
+  const [currentPin, setCurrentPin] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
@@ -17,13 +18,13 @@ export default function PinSheet({ household, onClose }: Props) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!/^\d{4}$/.test(pin)) {
+    if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(pin)) {
       setError('A PIN is four digits.')
       return
     }
     setBusy(true)
     try {
-      await api.changePin(pin)
+      await api.changePin(currentPin, pin)
       setSaved(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The PIN could not be saved. Try again.')
@@ -34,7 +35,7 @@ export default function PinSheet({ household, onClose }: Props) {
 
   if (saved) {
     return (
-      <Sheet title="PIN changed" description="Use the new PIN the next time you sign in." onClose={onClose}>
+      <Sheet title="PIN changed" description="Use the new PIN the next time you sign in. Any other device that was signed in with the old PIN has been signed out." onClose={onClose}>
         <button type="button" className="button button-primary" onClick={onClose}>Done</button>
       </Sheet>
     )
@@ -51,6 +52,21 @@ export default function PinSheet({ household, onClose }: Props) {
       onClose={onClose}
     >
       <form className="form" onSubmit={save}>
+        <label className="field">
+          <span>{household ? 'Current household PIN' : 'Current PIN'}</span>
+          <input
+            className="input input-pin"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            placeholder="0000"
+            value={currentPin}
+            onChange={(e) => {
+              setCurrentPin(e.target.value.replace(/\D/g, ''))
+              setError(null)
+            }}
+          />
+        </label>
         <label className="field">
           <span>{household ? 'New household PIN' : 'New PIN'}</span>
           <input

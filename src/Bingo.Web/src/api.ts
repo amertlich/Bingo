@@ -116,7 +116,7 @@ export const api = {
   session: async () => (await request<Session | undefined>('GET', '/session')) ?? null,
   signIn: (kind: string, id: number, pin: string) => request<Session>('POST', '/session', { kind, id, pin }),
   signOut: () => request<void>('DELETE', '/session'),
-  changePin: (pin: string) => request<void>('PUT', '/pin', { pin }),
+  changePin: (currentPin: string, pin: string) => request<void>('PUT', '/pin', { currentPin, pin }),
   household: () => request<Household>('GET', '/household'),
   setProgress: (personId: number, goalId: string, change: ProgressChange) =>
     request<Household>('PUT', `/people/${personId}/progress/${encodeURIComponent(goalId)}`, change),

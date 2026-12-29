@@ -40,11 +40,16 @@ public static class PublicEndpoints
                 .ToListAsync(ct);
 
             return Results.Ok(households.Concat(people).OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Take(MaxSearchResults));
-        }).RequireRateLimiting(RateLimits.Lookups);
+        }).RequireRateLimiting(RateLimits.Search);
     }
 }
 
+/// <summary>
+/// Limits per address. They are separate because a whole congregation can sit behind one address
+/// (the meetinghouse Wi-Fi): searching fires a request for most keystrokes, signing in fires one.
+/// </summary>
 public static class RateLimits
 {
-    public const string Lookups = "lookups";
+    public const string Search = "search";
+    public const string SignIn = "signin";
 }

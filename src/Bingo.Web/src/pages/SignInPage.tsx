@@ -12,7 +12,7 @@ export default function SignInPage() {
   const { signedIn } = useApp()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [found, setFound] = useState<{ term: string; items: DirectoryEntry[] } | null>(null)
+  const [found, setFound] = useState<{ term: string; items: DirectoryEntry[]; failed: boolean } | null>(null)
   const [picked, setPicked] = useState<DirectoryEntry | null>(null)
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -20,16 +20,18 @@ export default function SignInPage() {
 
   // Names are only fetched once part of one is typed, so the page never lists the whole ward.
   const term = query.trim()
-  const matches = term.length >= MIN_SEARCH && found?.term === term ? found.items : null
+  const current = term.length >= MIN_SEARCH && found?.term === term ? found : null
+  const matches = current && !current.failed ? current.items : null
 
   useEffect(() => {
     if (term.length < MIN_SEARCH) return
     let cancelled = false
     const timer = setTimeout(() => {
       api.directory(term)
-        .then((items) => { if (!cancelled) setFound({ term, items }) })
-        .catch(() => { if (!cancelled) setFound({ term, items: [] }) })
-    }, 200)
+        .then((items) => { if (!cancelled) setFound({ term, items, failed: false }) })
+        // A failed search is not "no such name": say so, or people are told they are not on the list.
+        .catch(() => { if (!cancelled) setFound({ term, items: [], failed: true }) })
+    }, 300)
     return () => {
       cancelled = true
       clearTimeout(timer)
@@ -105,6 +107,9 @@ export default function SignInPage() {
                 )
               })}
             </div>
+          )}
+          {current?.failed && (
+            <p className="form-error" role="alert">The name search didn't answer. Wait a moment, then type another letter to try again.</p>
           )}
           {matches && matches.length === 0 && (
             <p className="muted small">No card under that name. Check the spelling. Someone in your household can also add you from the household card.</p>

@@ -12,6 +12,11 @@ interface Props {
 /**
  * The panel that slides up when a space is tapped. A native dialog, so focus stays inside it
  * and Escape closes it.
+ *
+ * The parent decides whether the sheet exists; this component only opens the dialog while it is
+ * mounted. It listens for "cancel" (Escape) and not "close": closing the dialog on unmount fires
+ * a close event, and in development React mounts every component twice, so a close listener
+ * would shut each sheet the moment it opened.
  */
 export default function Sheet({ title, description, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -27,7 +32,10 @@ export default function Sheet({ title, description, onClose, children }: Props) 
       ref={ref}
       className="sheet"
       aria-label={title}
-      onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
         if (event.target === ref.current) onClose()

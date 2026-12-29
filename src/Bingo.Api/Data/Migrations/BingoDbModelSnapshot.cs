@@ -39,6 +39,9 @@ namespace Bingo.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("PinVersion")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Name")
@@ -83,6 +86,9 @@ namespace Bingo.Api.Data.Migrations
                     b.Property<string>("PinHash")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("PinVersion")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

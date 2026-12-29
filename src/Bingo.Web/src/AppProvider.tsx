@@ -5,6 +5,16 @@ import type { CardDefinition, Household, Session } from './api'
 import { Context } from './appState'
 import type { AppState } from './appState'
 
+/** Returns a function that runs tasks one after another, each starting when the one before settles. */
+function createQueue() {
+  let tail: Promise<unknown> = Promise.resolve()
+  return (task: () => Promise<void>) => {
+    const run = tail.then(task)
+    tail = run.catch(() => undefined)
+    return run
+  }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [card, setCard] = useState<CardDefinition | null>(null)
   const [session, setSession] = useState<Session | null>(null)
@@ -35,21 +45,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Changes are sent one at a time, in the order they were tapped. Each answer is the whole
+  // household, so answers arriving out of order would briefly show an older card.
+  const [enqueue] = useState(createQueue)
+
   // A 401 on a change means the session ended somewhere else: drop it so the page sends them to sign in.
-  const guard = useCallback(async (action: () => Promise<Household>) => {
-    try {
-      setHousehold(await action())
-      setError(null)
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setSession(null)
-        setHousehold(null)
-      } else {
-        setError(e instanceof Error ? e.message : 'Something went wrong. Try again.')
-        throw e
+  const guard = useCallback((action: () => Promise<Household>) => {
+    return enqueue(async () => {
+      try {
+        setHousehold(await action())
+        setError(null)
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          setSession(null)
+          setHousehold(null)
+        } else {
+          setError(e instanceof Error ? e.message : 'Something went wrong. Try again.')
+          throw e
+        }
       }
-    }
-  }, [])
+    })
+  }, [enqueue])
 
   const value = useMemo<AppState | null>(() => {
     if (!card) return null

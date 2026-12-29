@@ -175,13 +175,99 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Guesses_sent_at_the_same_moment_still_hit_the_lockout()
+    {
+        var client = _app.CreateClient();
+        var marta = await _app.PersonIdAsync("Marta");
+
+        var guesses = Enumerable.Range(0, 20).Select(i =>
+            client.PostAsJsonAsync("/api/session", new { kind = "person", id = marta, pin = (9000 + i).ToString() }));
+        var statuses = (await Task.WhenAll(guesses)).Select(r => r.StatusCode).ToList();
+
+        Assert.Equal(PinService.MaxAttempts, statuses.Count(s => s == HttpStatusCode.Unauthorized));
+        Assert.Equal(20 - PinService.MaxAttempts, statuses.Count(s => s == HttpStatusCode.TooManyRequests));
+    }
+
+    [Fact]
+    public async Task Taps_that_arrive_together_are_all_counted()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+
+        var taps = Enumerable.Range(0, 8).Select(_ =>
+            client.PutAsJsonAsync($"/api/people/{marta}/progress/acts", new { delta = 1 }));
+        var doubleTap = Enumerable.Range(0, 2).Select(_ =>
+            client.PutAsJsonAsync($"/api/people/{marta}/progress/hunt", new { done = true }));
+        var responses = await Task.WhenAll(taps.Concat(doubleTap));
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+
+        var household = await BingoApp.ReadHouseholdAsync(await client.GetAsync("/api/household"));
+        var progress = household.Members.Single(m => m.Id == marta).Progress;
+        Assert.Equal(8, progress["acts"].Count);
+        Assert.True(progress["hunt"].Done);
+    }
+
+    [Fact]
+    public async Task A_counter_never_goes_below_zero()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+
+        await client.PutAsJsonAsync($"/api/people/{marta}/progress/acts", new { delta = 1 });
+        var household = await BingoApp.ReadHouseholdAsync(
+            await client.PutAsJsonAsync($"/api/people/{marta}/progress/acts", new { delta = -5 }));
+
+        var acts = household.Members.Single(m => m.Id == marta).Progress["acts"];
+        Assert.Equal(0, acts.Count);
+        Assert.False(acts.Done);
+        Assert.Empty(household.FinishedBy["acts"]);
+    }
+
+    [Fact]
+    public async Task Changing_a_pin_needs_the_current_one()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+
+        var missing = await client.PutAsJsonAsync("/api/pin", new { pin = "2468" });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        var wrong = await client.PutAsJsonAsync("/api/pin", new { currentPin = "0000", pin = "2468" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+
+        var stillOld = await _app.CreateClient().PostAsJsonAsync("/api/session",
+            new { kind = "person", id = await _app.PersonIdAsync("Marta"), pin = "0385" });
+        Assert.Equal(HttpStatusCode.OK, stillOld.StatusCode);
+    }
+
+    [Fact]
+    public async Task Changing_a_pin_signs_out_every_other_device()
+    {
+        var phone = await _app.SignedInAsAsync("Marta", "0385");
+        var otherDevice = await _app.SignedInAsAsync("Marta", "0385");
+        Assert.Equal(HttpStatusCode.OK, (await otherDevice.GetAsync("/api/household")).StatusCode);
+
+        var change = await phone.PutAsJsonAsync("/api/pin", new { currentPin = "0385", pin = "2468" });
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync("/api/household")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherDevice.GetAsync("/api/household")).StatusCode);
+        var takeover = await otherDevice.PutAsJsonAsync("/api/pin", new { currentPin = "2468", pin = "1357" });
+        Assert.Equal(HttpStatusCode.Unauthorized, takeover.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_database_uses_the_rollback_journal()
+    {
+        Assert.Equal("delete", await _app.JournalModeAsync());
+    }
+
+    [Fact]
     public async Task Changing_a_pin_replaces_the_old_one()
     {
         var client = await _app.SignedInAsAsync("Marta", "0385");
         var marta = await _app.PersonIdAsync("Marta");
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/pin", new { pin = "12" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync("/api/pin", new { pin = "2468" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/pin", new { currentPin = "0385", pin = "12" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync("/api/pin", new { currentPin = "0385", pin = "2468" })).StatusCode);
 
         var fresh = _app.CreateClient();
         var oldPin = await fresh.PostAsJsonAsync("/api/session", new { kind = "person", id = marta, pin = "0385" });
