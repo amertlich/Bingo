@@ -26,11 +26,11 @@ jobs:
           cache: npm
           cache-dependency-path: src/Bingo.Web/package-lock.json
 
-      # The project targets .NET 10. The App Service's .NET version must be 10 as well.
+      # The project targets .NET 11. The App Service's .NET version must be 11 as well.
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       # The API serves the React app from its wwwroot, so the web app is built first:
       # Vite writes its output to src/Bingo.Api/wwwroot.
