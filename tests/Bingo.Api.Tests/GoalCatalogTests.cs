@@ -1,0 +1,55 @@
+using Bingo.Api.Goals;
+
+namespace Bingo.Api.Tests;
+
+public class GoalCatalogTests
+{
+    private static readonly GoalDefinition Replacement = new("after", "", "", "", GoalKind.Check);
+
+    private static string?[] GridWith(params string[] goals)
+    {
+        var grid = new string?[GoalCatalog.GridSize];
+        for (var i = 0; i < goals.Length; i++) grid[i] = goals[i];
+        return grid;
+    }
+
+    [Fact]
+    public void The_shipped_card_is_valid()
+    {
+        var catalog = GoalCatalog.Load(Path.Combine(AppContext.BaseDirectory, "goals.json"));
+        Assert.Equal(GoalCatalog.GridSize, catalog.Card.Grid.Length);
+    }
+
+    [Fact]
+    public void A_replacement_needs_a_closing_date()
+    {
+        var dated = new GoalDefinition("event", "", "", "", GoalKind.Check, ReplacedBy: "after");
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new GoalCatalog(new CardDefinition(2027, GridWith("event"), [dated, Replacement])));
+        Assert.Contains("closing date", error.Message);
+    }
+
+    [Fact]
+    public void A_replacement_cannot_also_sit_on_the_grid()
+    {
+        var dated = new GoalDefinition("event", "", "", "", GoalKind.Check, Closes: new DateOnly(2027, 10, 1), ReplacedBy: "after");
+        Assert.Throws<InvalidOperationException>(() =>
+            new GoalCatalog(new CardDefinition(2027, GridWith("event", "after"), [dated, Replacement])));
+    }
+
+    [Fact]
+    public void A_goal_with_no_dates_is_always_open()
+    {
+        Assert.Equal(GoalStatus.Open, GoalCatalog.StatusOf(Replacement, new DateOnly(2027, 1, 1)));
+    }
+
+    [Fact]
+    public void Opening_and_closing_dates_are_both_inclusive()
+    {
+        var dated = new GoalDefinition("event", "", "", "", GoalKind.Check, Opens: new DateOnly(2027, 2, 25), Closes: new DateOnly(2027, 10, 1));
+        Assert.Equal(GoalStatus.Upcoming, GoalCatalog.StatusOf(dated, new DateOnly(2027, 2, 24)));
+        Assert.Equal(GoalStatus.Open, GoalCatalog.StatusOf(dated, new DateOnly(2027, 2, 25)));
+        Assert.Equal(GoalStatus.Open, GoalCatalog.StatusOf(dated, new DateOnly(2027, 10, 1)));
+        Assert.Equal(GoalStatus.Closed, GoalCatalog.StatusOf(dated, new DateOnly(2027, 10, 2)));
+    }
+}

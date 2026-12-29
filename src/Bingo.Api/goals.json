@@ -1,0 +1,91 @@
+{
+  "year": 2027,
+  "timeZone": "America/Denver",
+  "grid": [
+    "bom", "openhouse", "aof", "min", "fhe",
+    "host", "gospel", "activity", "name", "project",
+    "acts", "temple", "free", "familysearch", "bear",
+    "mem", "babysit", "write", null, null,
+    "gift", "hunt", "clean", null, null
+  ],
+  "goals": [
+    {
+      "id": "bom",
+      "label": "Book of Mormon",
+      "title": "Read the Book of Mormon",
+      "description": "Read the Book of Mormon this year. Check off each book as you finish it. The space is done when all fifteen are checked.",
+      "kind": "checklist",
+      "completeWhen": "all",
+      "total": "Books of scripture read",
+      "items": ["1 Nephi", "2 Nephi", "Jacob", "Enos", "Jarom", "Omni", "Words of Mormon", "Mosiah", "Alma", "Helaman", "3 Nephi", "4 Nephi", "Mormon", "Ether", "Moroni"]
+    },
+    {
+      "id": "gospel",
+      "label": "A New Testament gospel",
+      "title": "Read one of the New Testament gospels",
+      "description": "Read Matthew, Mark, Luke or John. One finishes the space. Every one you mark adds to the ward totals.",
+      "kind": "checklist",
+      "completeWhen": "any",
+      "total": "Books of scripture read",
+      "items": ["Matthew", "Mark", "Luke", "John"]
+    },
+    {
+      "id": "openhouse",
+      "label": "Temple open house",
+      "title": "Attend a temple open house",
+      "description": "Visit the Smithfield Temple open house (February 25 to March 27) or the Salt Lake Temple open house (April 5 to October 1). Either one finishes the space.",
+      "kind": "checklist",
+      "completeWhen": "any",
+      "items": ["Smithfield Temple", "Salt Lake Temple"],
+      "opens": "2027-02-25",
+      "closes": "2027-10-01",
+      "replacedBy": "visitorcenter"
+    },
+    {
+      "id": "visitorcenter",
+      "label": "Temple visitors' center",
+      "title": "Visit the Salt Lake Temple visitors' center",
+      "description": "The temple open houses have ended. Visit the Salt Lake Temple visitors' center instead.",
+      "kind": "check"
+    },
+    {
+      "id": "acts",
+      "label": "1000 acts of service",
+      "title": "1000 acts of service",
+      "description": "A goal the whole ward shares. Add each act of service and it counts toward the ward total.",
+      "kind": "counter",
+      "wardTarget": 1000
+    },
+    {
+      "id": "fhe",
+      "label": "Family home evening",
+      "title": "Hold a family home evening",
+      "description": "Hold a family home evening. One finishes the space. Add each one you hold through the year and it counts toward the ward total.",
+      "kind": "counter",
+      "scope": "household",
+      "total": "Family home evenings"
+    },
+    {
+      "id": "temple",
+      "label": "Visit the temple",
+      "title": "Visit the temple",
+      "description": "Attend the temple. This is a separate visit from the one where you take a family name. Add each visit and it counts toward the ward total.",
+      "kind": "counter",
+      "total": "Temple visits"
+    },
+    { "id": "aof", "label": "Articles of Faith", "title": "Articles of Faith", "description": "Learn the thirteen Articles of Faith.", "kind": "check" },
+    { "id": "min", "label": "Ministering", "title": "Ministering visit", "description": "Visit the home of one of your assigned ministering families.", "kind": "check" },
+    { "id": "host", "label": "Host a family", "title": "Host a family", "description": "Invite someone from the neighborhood over for dinner or to play games.", "kind": "check" },
+    { "id": "activity", "label": "Ward activity", "title": "Attend a ward activity", "description": "Come to a ward activity this year.", "kind": "check" },
+    { "id": "name", "label": "Temple name", "title": "Take a name to the temple", "description": "Find a family name and take it to the temple. This is a separate visit from the Visit the temple space.", "kind": "check" },
+    { "id": "project", "label": "Service project", "title": "Join a service project", "description": "Volunteer through the JustServe app, at the cannery, or anywhere else.", "kind": "check" },
+    { "id": "familysearch", "label": "Family\u200bSearch", "title": "Add to your family tree on FamilySearch", "description": "Sign in to familysearch.org and add a memory or reserve a family name to take to the temple.", "kind": "check" },
+    { "id": "bear", "label": "Bear testimony", "title": "Bear your testimony in sacrament meeting", "description": "Share your testimony in a fast and testimony meeting.", "kind": "check" },
+    { "id": "mem", "label": "Memorize scripture", "title": "Memorize scripture", "description": "Choose a passage of scripture and learn it by heart.", "kind": "check" },
+    { "id": "babysit", "label": "Babysit for the temple", "title": "Babysit so a family can attend the temple", "description": "Watch a family's children so the parents can attend the temple.", "kind": "check" },
+    { "id": "write", "label": "Write testimony", "title": "Write your testimony", "description": "Put your testimony in writing.", "kind": "check" },
+    { "id": "gift", "label": "Gift a Book of Mormon", "title": "Gift a Book of Mormon", "description": "Give a copy of the Book of Mormon to someone.", "kind": "check" },
+    { "id": "hunt", "label": "Temple scavenger hunt", "title": "Temple scavenger hunt", "description": "Complete the temple scavenger hunt.", "kind": "check" },
+    { "id": "clean", "label": "Clean the church", "title": "Clean the church", "description": "Take a turn cleaning the meetinghouse.", "kind": "check" }
+  ]
+}
