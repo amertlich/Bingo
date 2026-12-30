@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import type { CardDefinition, Goal } from '../api'
 import { shortDate } from '../text'
+import { fetchChoir } from './choir'
 import { playSunburst } from './sunburst'
 
 export interface GoalCell {
@@ -43,6 +44,7 @@ function FreeSpace({ theme, ring, onDoubleTap }: { theme: string | null; ring: s
     const double = event.timeStamp - lastTap.current < DOUBLE_TAP_MS
     lastTap.current = double ? -Infinity : event.timeStamp
     if (double) onDoubleTap(event.currentTarget)
+    else fetchChoir().catch(() => undefined)
   }
 
   if (!theme) return <div className={`cell cell-free${ring}`} onClick={onClick}>Free space</div>

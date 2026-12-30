@@ -1,18 +1,24 @@
+import { playChoir } from './choir'
+
 /**
  * The surprise behind the middle square: dusk falls over the page, sunlight bursts out of the square,
- * and the letters over the card turn from BINGO to a gold JESUS. Then it all goes back as it was.
+ * and the letters over the card turn from BINGO to a gold JESUS. A choir sings
+ * "Hallelujah" as they turn. Then it all goes back as it was.
  *
  * It is drawn with plain WebGL on a canvas laid over the page, which exists only while it plays.
  */
 
 const WORD = ['J', 'E', 'S', 'U', 'S']
 
-// The running order, in seconds.
+// The running order, in seconds. The choir comes in with the light and
+// sings for nearly nine seconds, so the gold word is held until its last "Hallelujah".
 const SUNRISE = 0.3
 const TURN = 1.0
-const TURN_BACK = 4.7
-const SUNSET = 5.0
-const LENGTH = 6.6
+const TURN_BACK = 8.6
+const SUNSET = 8.9
+const LENGTH = 10.5
+/** When a glint crosses the gold word: once it has turned, and with the last "Hallelujah". */
+const GLINTS = [2.9, 7.0]
 
 /** Room around a ball for its glow, in ball widths from the middle. */
 const REACH = 2.4
@@ -177,16 +183,23 @@ export function playSunburst(square: HTMLElement, letters: HTMLElement, onEnd: (
   const pageWidth = document.documentElement.clientWidth
   let frame = 0
   let ended = false
+  let hush: (() => void) | null = null
 
   // Phones also report a resize when the address bar slides away, which changes nothing here.
   const onResize = () => {
     if (document.documentElement.clientWidth !== pageWidth) end()
+  }
+  // Nobody wants a choir coming from a page they have left.
+  const onHidden = () => {
+    if (document.hidden) end()
   }
   const end = () => {
     if (ended) return
     ended = true
     cancelAnimationFrame(frame)
     window.removeEventListener('resize', onResize)
+    document.removeEventListener('visibilitychange', onHidden)
+    hush?.()
     letters.style.visibility = ''
     canvas.remove()
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
@@ -219,6 +232,8 @@ export function playSunburst(square: HTMLElement, letters: HTMLElement, onEnd: (
   document.body.append(canvas)
   canvas.addEventListener('webglcontextlost', end)
   window.addEventListener('resize', onResize)
+  document.addEventListener('visibilitychange', onHidden)
+  hush = playChoir(SUNRISE)
 
   gl.viewport(0, 0, canvas.width, canvas.height)
   gl.enable(gl.BLEND)
@@ -240,6 +255,7 @@ export function playSunburst(square: HTMLElement, letters: HTMLElement, onEnd: (
   letters.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
 
   const draw = (time: number) => {
+    const glint = time < GLINTS[1] ? GLINTS[0] : GLINTS[1]
     // Measured each time, because the page can still move under it as figures load.
     const origin = canvas.getBoundingClientRect()
     const place = (element: Element) => {
@@ -287,7 +303,7 @@ export function playSunburst(square: HTMLElement, letters: HTMLElement, onEnd: (
       ball.set('golden', still ? gold : facing < 0 ? 1 : 0)
       ball.set('glow', gold)
       // A glint crosses the word, one letter after another, while it is held.
-      ball.set('shine', still ? 9 : (time - 2.9 - i * 0.16) * 3.2 - 1.6)
+      ball.set('shine', still ? 9 : (time - glint - i * 0.16) * 3.2 - 1.6)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     })
   }
@@ -295,8 +311,8 @@ export function playSunburst(square: HTMLElement, letters: HTMLElement, onEnd: (
   let time = 0
   let last: number | null = null
   const step = (now: number) => {
-    // After a long gap, such as a page left in the background, it carries on from where it was.
-    if (last !== null) time += Math.min(0.1, (now - last) / 1000)
+    // Kept to the clock, so a slow device drops frames and stays with the choir.
+    if (last !== null) time += (now - last) / 1000
     last = now
     if (time >= LENGTH) {
       end()
