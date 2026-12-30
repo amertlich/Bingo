@@ -26,6 +26,27 @@ function createQueue() {
   }
 }
 
+/** Keeps what unsaved changes are measured against, outside what React renders from. */
+function createUnsaved() {
+  let base: Household | null = null
+  let signIn = 0
+  return {
+    base: () => base,
+    set: (household: Household | null) => {
+      base = household
+    },
+    /** Remembers the household before the first unsaved change, and leaves it alone after that. */
+    keep: (household: Household) => {
+      base ??= household
+    },
+    signIn: () => signIn,
+    newSignIn: () => {
+      signIn += 1
+      base = null
+    },
+  }
+}
+
 /**
  * The household as it will look once a tap is saved, so the page can show it straight away. Only what
  * the tap itself says is changed here: bingo lines and the done count wait for the server's answer.
@@ -101,31 +122,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // household, so answers arriving out of order would briefly show an older card.
   const [queue] = useState(createQueue)
 
+  // What the changes on screen are measured against. "base" is the household as the server last had
+  // it while changes are unsaved, to go back to if they fail and it cannot be read again. "signIn"
+  // counts sign-ins and sign-outs, so an answer meant for an earlier one is dropped.
+  const [unsaved] = useState(createUnsaved)
+
   // The change is shown at once and saved behind it. A 401 means the session ended somewhere else:
   // drop it so the page sends them to sign in. Any other failure puts the card back as the server has it.
   const guard = useCallback((action: () => Promise<Household>, shownAs?: (household: Household) => Household) => {
-    if (shownAs) setHousehold((current) => current && shownAs(current))
+    const signIn = unsaved.signIn()
+    if (shownAs) {
+      setHousehold((current) => {
+        if (current) unsaved.keep(current)
+        return current && shownAs(current)
+      })
+    }
     return queue.add(async () => {
       try {
         const saved = await action()
+        if (signIn !== unsaved.signIn()) return
         // With more changes still to send, this answer is older than what the page shows.
+        unsaved.set(queue.last() ? null : saved)
         if (queue.last()) setHousehold(saved)
-        setError(null)
       } catch (e) {
+        if (signIn !== unsaved.signIn()) throw e
         if (e instanceof ApiError && e.status === 401) {
+          unsaved.newSignIn()
           setSession(null)
           setHousehold(null)
         } else {
           if (shownAs) {
             setError(e instanceof Error ? e.message : "That didn't save. Try again.")
             const actual = await api.household().catch(() => null)
-            if (actual && queue.last()) setHousehold(actual)
+            if (signIn !== unsaved.signIn()) throw e
+            if (actual) unsaved.set(actual)
+            // Offline, it cannot be read again: go back to the last card the server is known to have.
+            if (queue.last()) {
+              const base = unsaved.base()
+              if (base) setHousehold(base)
+              unsaved.set(null)
+            }
           }
           throw e
         }
       }
     })
-  }, [queue])
+  }, [queue, unsaved])
 
   // The message about a failed change goes away by itself.
   useEffect(() => {
@@ -143,11 +185,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       error,
       signedIn: async (next) => {
         const nextHousehold = await api.household()
+        unsaved.newSignIn()
         setSession(next)
         setHousehold(nextHousehold)
       },
       signOut: async () => {
         await api.signOut().catch(() => undefined)
+        unsaved.newSignIn()
         setSession(null)
         setHousehold(null)
       },
@@ -161,7 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addMember: (firstName, pin) => guard(() => api.addMember(firstName, pin)),
       clearError: () => setError(null),
     }
-  }, [card, session, household, error, guard])
+  }, [card, session, household, error, guard, unsaved])
 
   if (loading) return <p className="page-status">Loading…</p>
   if (loadError || !value) {
