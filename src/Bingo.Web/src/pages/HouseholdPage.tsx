@@ -17,7 +17,7 @@ const letter = (member: Member) => member.firstName.charAt(0).toUpperCase()
 
 /** The card a household shares: a space is filled as soon as one member finishes it. */
 export default function HouseholdPage() {
-  const { card, session, household, setProgress, error } = useApp()
+  const { card, session, household, setProgress } = useApp()
   const [openGoalId, setOpenGoalId] = useState<string | null>(null)
   const [sheet, setSheet] = useState<'pin' | 'add' | null>(null)
 
@@ -74,7 +74,6 @@ export default function HouseholdPage() {
 
       <div className="card-foot">
         <p className="muted small">A letter shows who has finished a space. One person is enough to fill it for the household.</p>
-        {error && <p className="form-error" role="alert">{error}</p>}
         <div className="button-row">
           <button type="button" className="button button-outline" onClick={() => setSheet('add')}>Add a person</button>
           {/* The household PIN can only be changed by someone who signed in with it. */}
@@ -96,7 +95,7 @@ export default function HouseholdPage() {
         </Sheet>
       )}
       {sheet === 'pin' && <PinSheet household onClose={() => setSheet(null)} />}
-      {sheet === 'add' && <AddPersonSheet onClose={() => setSheet(null)} />}
+      {sheet === 'add' && <AddPersonSheet lastName={household.members[0]?.lastName ?? ''} onClose={() => setSheet(null)} />}
     </div>
   )
 }
@@ -198,17 +197,20 @@ function HouseholdControls({ goal, household, startWith, onChange }: ControlsPro
   )
 }
 
-function AddPersonSheet({ onClose }: { onClose: () => void }) {
+/** `lastName` is the household's usual one, offered as a start; the person may have a different one. */
+function AddPersonSheet({ lastName: usualLastName, onClose }: { lastName: string; onClose: () => void }) {
   const { addMember } = useApp()
   const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState(usualLastName)
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!firstName.trim()) {
-      setError('Enter a first name.')
+    // They will find their card by typing both names, so both are asked for here.
+    if (!firstName.trim() || !lastName.trim()) {
+      setError('Enter their first and last name.')
       return
     }
     if (!/^\d{4}$/.test(pin)) {
@@ -217,7 +219,7 @@ function AddPersonSheet({ onClose }: { onClose: () => void }) {
     }
     setBusy(true)
     try {
-      await addMember(firstName.trim(), pin)
+      await addMember(firstName.trim(), lastName.trim(), pin)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'They could not be added. Try again.')
@@ -236,6 +238,10 @@ function AddPersonSheet({ onClose }: { onClose: () => void }) {
         <label className="field">
           <span>First name</span>
           <input className="input" type="text" autoComplete="off" maxLength={50} value={firstName} onChange={(e) => { setFirstName(e.target.value); setError(null) }} />
+        </label>
+        <label className="field">
+          <span>Last name</span>
+          <input className="input" type="text" autoComplete="off" maxLength={50} value={lastName} onChange={(e) => { setLastName(e.target.value); setError(null) }} />
         </label>
         <label className="field">
           <span>PIN for their own card</span>

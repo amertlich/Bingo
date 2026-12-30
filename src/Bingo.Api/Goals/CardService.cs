@@ -1,3 +1,4 @@
+using Bingo.Api.Auth;
 using Bingo.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -53,9 +54,9 @@ public sealed record GoalView(
     int? WardTarget, string? Scope, DateOnly? Opens, DateOnly? Closes, string? ReplacedBy, string? Total, GoalStatus Status,
     int? CompleteAt = null);
 
-public sealed record CardView(int Year, string? Theme, string?[] Grid, GoalView[] Goals);
+public sealed record CardView(int Year, string? Theme, string?[] Grid, GoalView[] Goals, bool CanCreateHouseholds = false);
 
-public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider clock)
+public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider clock, HouseholdCreation creation)
 {
     /// <summary>The card with nobody's progress applied, so a closed goal shows its replacement.</summary>
     public CardView GetCard()
@@ -65,7 +66,7 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
         var grid = card.Grid.Select(id => id is null or GoalCatalog.FreeSpace ? id : catalog.Effective(catalog.Find(id)!, false, today).Id).ToArray();
         var goals = card.Goals.Select(g => new GoalView(g.Id, g.Label, g.Title, g.Description, g.Kind, g.Items, g.CompleteWhen,
             g.WardTarget, g.Scope, g.Opens, g.Closes, g.ReplacedBy, g.Total, GoalCatalog.StatusOf(g, today), g.CompleteAt)).ToArray();
-        return new CardView(card.Year, card.Theme, grid, goals);
+        return new CardView(card.Year, card.Theme, grid, goals, creation.Enabled);
     }
 
     public async Task<HouseholdView?> GetHouseholdAsync(int householdId, CancellationToken ct = default)

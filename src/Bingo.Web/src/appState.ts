@@ -11,7 +11,7 @@ export interface AppState {
   signOut: () => Promise<void>
   /** Pass 'household' for a goal the household does together. */
   setProgress: (who: number | 'household', goalId: string, change: ProgressChange) => Promise<void>
-  addMember: (firstName: string, pin: string) => Promise<void>
+  addMember: (firstName: string, lastName: string, pin: string) => Promise<void>
   clearError: () => void
 }
 

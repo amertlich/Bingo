@@ -1,17 +1,90 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, ApiError } from './api'
-import type { CardDefinition, Household, Session } from './api'
+import type { CardDefinition, GoalKind, GoalProgress, Household, ProgressChange, Session } from './api'
 import { Context } from './appState'
 import type { AppState } from './appState'
 
-/** Returns a function that runs tasks one after another, each starting when the one before settles. */
+/**
+ * Runs tasks one after another, each starting when the one before settles, and says whether any
+ * are still to finish.
+ */
 function createQueue() {
   let tail: Promise<unknown> = Promise.resolve()
-  return (task: () => Promise<void>) => {
-    const run = tail.then(task)
-    tail = run.catch(() => undefined)
-    return run
+  let waiting = 0
+  return {
+    add: (task: () => Promise<void>) => {
+      waiting += 1
+      const run = tail.then(task).finally(() => {
+        waiting -= 1
+      })
+      tail = run.catch(() => undefined)
+      return run
+    },
+    /** True when the task now running is the last one. */
+    last: () => waiting === 1,
+  }
+}
+
+/** Keeps what unsaved changes are measured against, outside what React renders from. */
+function createUnsaved() {
+  let base: Household | null = null
+  let signIn = 0
+  return {
+    base: () => base,
+    set: (household: Household | null) => {
+      base = household
+    },
+    /** Remembers the household before the first unsaved change, and leaves it alone after that. */
+    keep: (household: Household) => {
+      base ??= household
+    },
+    signIn: () => signIn,
+    newSignIn: () => {
+      signIn += 1
+      base = null
+    },
+  }
+}
+
+/**
+ * The household as it will look once a tap is saved, so the page can show it straight away. Only what
+ * the tap itself says is changed here: bingo lines and the done count wait for the server's answer.
+ */
+function withChange(household: Household, who: number | 'household', goalId: string, kind: GoalKind, change: ProgressChange): Household {
+  const apply = (all: Record<string, GoalProgress>): Record<string, GoalProgress> => {
+    const was = all[goalId] ?? { done: false, count: 0, items: [] }
+    let next = was
+    if (kind === 'checklist' && change.item !== undefined) {
+      const others = was.items.filter((item) => item !== change.item)
+      next = { ...was, items: change.done ? [...others, change.item] : others }
+    } else if (kind === 'counter' && change.delta) {
+      next = { ...was, count: Math.max(0, was.count + change.delta) }
+    } else if (kind === 'check' && change.done !== undefined) {
+      next = { ...was, done: change.done, count: change.done ? 1 : 0 }
+    }
+    return { ...all, [goalId]: next }
+  }
+  // A plain "done" space is the one kind whose cell can be filled without asking the server.
+  const fill = kind === 'check' && change.done !== undefined
+  if (who === 'household') {
+    return {
+      ...household,
+      shared: apply(household.shared),
+      cells: fill ? household.cells.map((cell) => (cell.goalId === goalId ? { ...cell, done: change.done! } : cell)) : household.cells,
+    }
+  }
+  return {
+    ...household,
+    members: household.members.map((member) =>
+      member.id !== who
+        ? member
+        : {
+            ...member,
+            progress: apply(member.progress),
+            cells: fill ? member.cells.map((cell) => (cell.goalId === goalId ? { ...cell, done: change.done! } : cell)) : member.cells,
+          },
+    ),
   }
 }
 
@@ -47,25 +120,61 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Changes are sent one at a time, in the order they were tapped. Each answer is the whole
   // household, so answers arriving out of order would briefly show an older card.
-  const [enqueue] = useState(createQueue)
+  const [queue] = useState(createQueue)
 
-  // A 401 on a change means the session ended somewhere else: drop it so the page sends them to sign in.
-  const guard = useCallback((action: () => Promise<Household>) => {
-    return enqueue(async () => {
+  // What the changes on screen are measured against. "base" is the household as the server last had
+  // it while changes are unsaved, to go back to if they fail and it cannot be read again. "signIn"
+  // counts sign-ins and sign-outs, so an answer meant for an earlier one is dropped.
+  const [unsaved] = useState(createUnsaved)
+
+  // The change is shown at once and saved behind it. A 401 means the session ended somewhere else:
+  // drop it so the page sends them to sign in. Any other failure puts the card back as the server has it.
+  const guard = useCallback((action: () => Promise<Household>, shownAs?: (household: Household) => Household) => {
+    const signIn = unsaved.signIn()
+    if (shownAs) {
+      setHousehold((current) => {
+        if (current) unsaved.keep(current)
+        return current && shownAs(current)
+      })
+    }
+    return queue.add(async () => {
       try {
-        setHousehold(await action())
-        setError(null)
+        const saved = await action()
+        if (signIn !== unsaved.signIn()) return
+        // With more changes still to send, this answer is older than what the page shows.
+        unsaved.set(queue.last() ? null : saved)
+        if (queue.last()) setHousehold(saved)
       } catch (e) {
+        if (signIn !== unsaved.signIn()) throw e
         if (e instanceof ApiError && e.status === 401) {
+          unsaved.newSignIn()
           setSession(null)
           setHousehold(null)
         } else {
-          setError(e instanceof Error ? e.message : 'Something went wrong. Try again.')
+          if (shownAs) {
+            setError(e instanceof Error ? e.message : "That didn't save. Try again.")
+            const actual = await api.household().catch(() => null)
+            if (signIn !== unsaved.signIn()) throw e
+            if (actual) unsaved.set(actual)
+            // Offline, it cannot be read again: go back to the last card the server is known to have.
+            if (queue.last()) {
+              const base = unsaved.base()
+              if (base) setHousehold(base)
+              unsaved.set(null)
+            }
+          }
           throw e
         }
       }
     })
-  }, [enqueue])
+  }, [queue, unsaved])
+
+  // The message about a failed change goes away by itself.
+  useEffect(() => {
+    if (!error) return
+    const timer = setTimeout(() => setError(null), 6000)
+    return () => clearTimeout(timer)
+  }, [error])
 
   const value = useMemo<AppState | null>(() => {
     if (!card) return null
@@ -76,20 +185,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       error,
       signedIn: async (next) => {
         const nextHousehold = await api.household()
+        unsaved.newSignIn()
         setSession(next)
         setHousehold(nextHousehold)
       },
       signOut: async () => {
         await api.signOut().catch(() => undefined)
+        unsaved.newSignIn()
         setSession(null)
         setHousehold(null)
       },
-      setProgress: (who, goalId, change) =>
-        guard(() => (who === 'household' ? api.setHouseholdProgress(goalId, change) : api.setProgress(who, goalId, change))),
-      addMember: (firstName, pin) => guard(() => api.addMember(firstName, pin)),
+      setProgress: (who, goalId, change) => {
+        const kind = card.goals.find((goal) => goal.id === goalId)?.kind
+        return guard(
+          () => (who === 'household' ? api.setHouseholdProgress(goalId, change) : api.setProgress(who, goalId, change)),
+          kind && ((current) => withChange(current, who, goalId, kind, change)),
+        )
+      },
+      addMember: (firstName, lastName, pin) => guard(() => api.addMember(firstName, lastName, pin)),
       clearError: () => setError(null),
     }
-  }, [card, session, household, error, guard])
+  }, [card, session, household, error, guard, unsaved])
 
   if (loading) return <p className="page-status">Loading…</p>
   if (loadError || !value) {
@@ -99,5 +215,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       </p>
     )
   }
-  return <Context.Provider value={value}>{children}</Context.Provider>
+  return (
+    <Context.Provider value={value}>
+      {children}
+      {error && <Toast key={error} text={error} />}
+    </Context.Provider>
+  )
+}
+
+/**
+ * A short message along the bottom of the screen. It is shown as a popover so that it sits above an
+ * open sheet, which a z-index cannot do; a browser without popovers shows it in place.
+ */
+function Toast({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    try {
+      ref.current?.showPopover?.()
+    } catch {
+      // Already showing.
+    }
+  }, [])
+  return <div ref={ref} className="toast" role="alert" popover="manual">{text}</div>
 }

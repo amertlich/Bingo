@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Bingo.Api.Auth;
 using Bingo.Api.Endpoints;
 using Bingo.Api.Goals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Bingo.Api.Tests;
 
@@ -36,14 +37,52 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Directory_only_answers_once_two_letters_are_typed()
+    public async Task The_name_search_needs_a_first_and_last_name()
     {
         var client = _app.CreateClient();
-        Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=J"))!);
+        foreach (var partial in new[] { "", "J", "jens", "jensen", "marta", "%25%25 %25%25", "a e" })
+            Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>($"/api/directory?q={partial}"))!);
+    }
 
-        var matches = await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=jens");
-        Assert.Equal(["Jensen household", "Jensen, Marta", "Jensen, Sam"], matches!.Select(m => m.Name));
-        Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=%25%25"))!);
+    [Theory]
+    [InlineData("Marta Jensen")]
+    [InlineData("jensen marta")]
+    [InlineData("Jensen, Marta")]
+    [InlineData("  MARTA   JENSEN ")]
+    [InlineData("mart jensen")]
+    [InlineData("Marta Lee Jensen")]
+    public async Task The_name_search_finds_a_person_however_the_name_is_typed(string typed)
+    {
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>($"/api/directory?q={Uri.EscapeDataString(typed)}");
+
+        // The person, with their household beside the name, then the household itself.
+        Assert.Equal(["Marta Jensen", "Jensen household"], found!.Select(f => f.Name));
+        Assert.Equal(["person", "household"], found.Select(f => f.Kind));
+        Assert.Equal("Jensen household", found[0].Detail);
+    }
+
+    [Fact]
+    public async Task The_name_search_does_not_list_the_rest_of_a_family()
+    {
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=sam%20jensen");
+        Assert.DoesNotContain(found!, f => f.Name.Contains("Marta"));
+        Assert.Single(found!, f => f.Kind == "person");
+    }
+
+    [Fact]
+    public async Task A_household_is_found_by_its_exact_name()
+    {
+        var client = _app.CreateClient();
+        var found = await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=HOUSEHOLD%20jensen");
+        Assert.Equal(["Jensen household"], found!.Select(f => f.Name));
+        Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=jensen%20house"))!);
+    }
+
+    [Fact]
+    public async Task The_running_build_can_be_read()
+    {
+        var version = await _app.CreateClient().GetFromJsonAsync<Dictionary<string, string>>("/api/version");
+        Assert.False(string.IsNullOrWhiteSpace(version!["version"]));
     }
 
     [Fact]
@@ -54,7 +93,7 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_wrong_pin_is_refused_and_five_in_a_row_lock_the_card()
+    public async Task A_wrong_pin_is_refused_and_repeated_ones_lock_the_card()
     {
         var client = _app.CreateClient();
         var marta = await _app.PersonIdAsync("Marta");
@@ -184,7 +223,7 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Guesses_sent_at_the_same_moment_still_hit_the_lockout()
+    public async Task Attempts_that_arrive_together_are_each_counted_toward_the_lock()
     {
         var client = _app.CreateClient();
         var marta = await _app.PersonIdAsync("Marta");
@@ -267,6 +306,27 @@ public class ApiTests : IAsyncLifetime
     public async Task The_database_uses_the_rollback_journal()
     {
         Assert.Equal("delete", await _app.JournalModeAsync());
+    }
+
+    [Fact]
+    public async Task Someone_added_with_their_own_last_name_is_found_by_it()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        await client.PostAsJsonAsync("/api/household/members", new { firstName = "Grace", lastName = "Okafor-Lund", pin = "0611" });
+
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=grace%20lund");
+        Assert.Equal(["Grace Okafor-Lund", "Jensen household"], found!.Select(f => f.Name));
+    }
+
+    [Fact]
+    public async Task The_import_skips_a_person_with_no_last_name_and_says_so()
+    {
+        using var scope = _app.Services.CreateScope();
+        var importer = scope.ServiceProvider.GetRequiredService<Bingo.Api.Import.CsvImporter>();
+        var result = await importer.ImportAsync(BingoApp.Households, "Household,FirstName,LastName,Pin\nJensen household,Cher,,0101\n");
+
+        Assert.Equal(0, result.PeopleAdded);
+        Assert.Contains(result.Problems, p => p.Contains("last name for Cher is blank"));
     }
 
     [Fact]
