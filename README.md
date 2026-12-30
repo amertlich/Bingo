@@ -64,6 +64,15 @@ To release a new space, replace a `null` in the grid with a goal id and add the 
 Changing the file needs a restart. Removing a goal or checklist item hides its progress without
 deleting it.
 
+## The link preview
+
+When the site's address is shared in Messages, Slack and similar apps, they show the title,
+description and picture set in `src/Bingo.Web/index.html`. The picture is
+`src/Bingo.Web/public/og-image.png`, and its source is `src/Bingo.Web/share-image/share-image.html`.
+To change it (next year's date or theme), edit the words in that file, open it in a browser at
+1200x630, and save a screenshot over the PNG. Apps keep their own copy of a preview for a while,
+so an old link may show the old picture.
+
 ## How progress is stored
 
 The database holds plain facts about one person: a goal ticked, a checklist item ticked, or a
@@ -86,10 +95,14 @@ people.csv:      Household,FirstName,LastName,Pin
 ```
 
 `Household` in `people.csv` must match a name in `households.csv`. PINs are four digits; keep
-leading zeros. At startup the app imports both files from the `import` folder inside its data
-folder, if they are there. It only adds households and people that are missing, so importing
-again never resets a PIN someone has changed. Problems (a missing column, a PIN that is not four
-digits) are written to the log.
+leading zeros. At startup the app imports both files from the `import` folder inside its data folder, if they are
+there. The app creates that folder, and the file names can be in any letter case. It only adds
+households and people that are missing, so importing again never resets a PIN someone has changed.
+
+Every start writes one line to the log saying what happened: how many households and people were
+added, that no files were waiting, or that the folder holds files but not the two it needs (with
+their names, so a misnamed file is easy to spot). Rows it had to skip (a missing column, a PIN that
+is not four digits) are listed too.
 
 **Do not commit the real list.** It has names and PINs. `App_Data/` is ignored by git.
 
