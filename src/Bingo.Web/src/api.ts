@@ -94,6 +94,8 @@ export interface DirectoryEntry {
   kind: 'person' | 'household'
   id: number
   name: string
+  /** For a person, the household they belong to. */
+  detail: string | null
 }
 
 export interface ProgressChange {

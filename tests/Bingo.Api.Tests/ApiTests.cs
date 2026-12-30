@@ -36,14 +36,51 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Directory_only_answers_once_two_letters_are_typed()
+    public async Task The_name_search_needs_a_first_and_last_name()
     {
         var client = _app.CreateClient();
-        Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=J"))!);
+        foreach (var partial in new[] { "", "J", "jens", "jensen", "marta", "%25%25 %25%25", "a e" })
+            Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>($"/api/directory?q={partial}"))!);
+    }
 
-        var matches = await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=jens");
-        Assert.Equal(["Jensen household", "Jensen, Marta", "Jensen, Sam"], matches!.Select(m => m.Name));
-        Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=%25%25"))!);
+    [Theory]
+    [InlineData("Marta Jensen")]
+    [InlineData("jensen marta")]
+    [InlineData("Jensen, Marta")]
+    [InlineData("  MARTA   JENSEN ")]
+    [InlineData("mar jensen")]
+    public async Task The_name_search_finds_a_person_however_the_name_is_typed(string typed)
+    {
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>($"/api/directory?q={Uri.EscapeDataString(typed)}");
+
+        // The person, with their household beside the name, then the household itself.
+        Assert.Equal(["Marta Jensen", "Jensen household"], found!.Select(f => f.Name));
+        Assert.Equal(["person", "household"], found.Select(f => f.Kind));
+        Assert.Equal("Jensen household", found[0].Detail);
+    }
+
+    [Fact]
+    public async Task The_name_search_does_not_list_the_rest_of_a_family()
+    {
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=sam%20jensen");
+        Assert.DoesNotContain(found!, f => f.Name.Contains("Marta"));
+        Assert.Single(found!, f => f.Kind == "person");
+    }
+
+    [Fact]
+    public async Task A_household_is_found_by_its_exact_name()
+    {
+        var client = _app.CreateClient();
+        var found = await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=HOUSEHOLD%20jensen");
+        Assert.Equal(["Jensen household"], found!.Select(f => f.Name));
+        Assert.Empty((await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=jensen%20house"))!);
+    }
+
+    [Fact]
+    public async Task The_running_build_can_be_read()
+    {
+        var version = await _app.CreateClient().GetFromJsonAsync<Dictionary<string, string>>("/api/version");
+        Assert.False(string.IsNullOrWhiteSpace(version!["version"]));
     }
 
     [Fact]

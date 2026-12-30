@@ -114,7 +114,8 @@ is not four digits) are listed too.
 
 ## Signing in
 
-People find their name or household by typing part of it, then enter a PIN. A person's PIN opens
+People find their card by entering their first and last name, in either order, then enter a PIN. The
+search answers a full name only, so it never lists people the visitor did not already know. A person's PIN opens
 their card and their household's card; a household PIN opens the household card only. Anyone
 signed in to a household can mark progress for its members and add someone the list missed.
 

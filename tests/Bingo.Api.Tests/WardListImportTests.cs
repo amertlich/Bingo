@@ -13,12 +13,12 @@ public class WardListImportTests
 
         // The import runs behind the running site, so the names appear shortly after it starts.
         DirectoryEntry[] found = [];
-        for (var attempt = 0; attempt < 100 && found.Length < 3; attempt++)
+        for (var attempt = 0; attempt < 100 && found.Length < 2; attempt++)
         {
-            found = (await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=jens"))!;
-            if (found.Length < 3) await Task.Delay(100);
+            found = (await client.GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=marta%20jensen"))!;
+            if (found.Length < 2) await Task.Delay(100);
         }
 
-        Assert.Equal(["Jensen household", "Jensen, Marta", "Jensen, Sam"], found.Select(f => f.Name));
+        Assert.Equal(["Marta Jensen", "Jensen household"], found.Select(f => f.Name));
     }
 }

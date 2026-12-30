@@ -1,16 +1,22 @@
+using System.Reflection;
 using Bingo.Api.Data;
 using Bingo.Api.Goals;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bingo.Api.Endpoints;
 
-public sealed record DirectoryEntry(string Kind, int Id, string Name);
+/// <summary>One result of the name search. Detail is the household a person belongs to, to tell namesakes apart.</summary>
+public sealed record DirectoryEntry(string Kind, int Id, string Name, string? Detail = null);
 
 /// <summary>What anyone can see without signing in: the card, anonymous ward totals, and the name search.</summary>
 public static class PublicEndpoints
 {
-    public const int MinSearchLength = 2;
-    public const int MaxSearchResults = 12;
+    public const int MaxSearchLength = 100;
+    public const int MaxSearchResults = 8;
+
+    /// <summary>The build that is running, as "version+commit". Read once, when the app starts.</summary>
+    private static readonly string RunningVersion =
+        typeof(PublicEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
     public static void MapPublicEndpoints(this IEndpointRouteBuilder api)
     {
@@ -18,28 +24,40 @@ public static class PublicEndpoints
 
         api.MapGet("/stats", (CardService cards, CancellationToken ct) => cards.GetWardStatsAsync(ct));
 
-        // Names only appear once someone has typed part of one, so the page never lists the whole ward.
+        // Says which build the running app is, so a deploy can be confirmed from outside.
+        api.MapGet("/version", () => new { version = RunningVersion });
+
+        // The search answers a full name and nothing less: a first and a last name, typed and
+        // submitted. It returns that person and their household, so the page never lists people the
+        // searcher did not already know. A household can also be found by its exact name.
         api.MapGet("/directory", async (string? q, BingoDb db, CancellationToken ct) =>
         {
-            var term = (q ?? "").Trim();
-            if (term.Length < MinSearchLength) return Results.Ok(Array.Empty<DirectoryEntry>());
+            if (q is null || q.Length > MaxSearchLength) return Results.Ok(Array.Empty<DirectoryEntry>());
+            var typed = NameMatcher.Words(q);
+            if (typed.Length < NameMatcher.MinimumWords) return Results.Ok(Array.Empty<DirectoryEntry>());
 
-            var pattern = "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            // The whole ward is a few hundred rows, so the matching is done here, where it can
+            // ignore accents, punctuation and word order.
+            var households = await db.Households.AsNoTracking().Select(h => new { h.Id, h.Name }).ToListAsync(ct);
+            var people = (await db.People.AsNoTracking()
+                    .Select(p => new { p.Id, p.FirstName, p.LastName, p.HouseholdId })
+                    .ToListAsync(ct))
+                .Where(p => NameMatcher.IsPerson(typed, p.FirstName, p.LastName))
+                .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+                .Take(MaxSearchResults)
+                .ToList();
 
-            var households = await db.Households.AsNoTracking()
-                .Where(h => EF.Functions.Like(h.Name, pattern, "\\"))
-                .OrderBy(h => h.Name).Take(MaxSearchResults)
-                .Select(h => new DirectoryEntry("household", h.Id, h.Name))
-                .ToListAsync(ct);
+            var householdNames = households.ToDictionary(h => h.Id, h => h.Name);
+            var theirHouseholds = people.Select(p => p.HouseholdId).ToHashSet();
 
-            var people = await db.People.AsNoTracking()
-                .Where(p => EF.Functions.Like(p.LastName + ", " + p.FirstName, pattern, "\\")
-                         || EF.Functions.Like(p.FirstName + " " + p.LastName, pattern, "\\"))
-                .OrderBy(p => p.LastName).ThenBy(p => p.FirstName).Take(MaxSearchResults)
-                .Select(p => new DirectoryEntry("person", p.Id, p.LastName + ", " + p.FirstName))
-                .ToListAsync(ct);
-
-            return Results.Ok(households.Concat(people).OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Take(MaxSearchResults));
+            var entries = people
+                .Select(p => new DirectoryEntry("person", p.Id, $"{p.FirstName} {p.LastName}".Trim(), householdNames.GetValueOrDefault(p.HouseholdId)))
+                .Concat(households
+                    .Where(h => theirHouseholds.Contains(h.Id) || NameMatcher.IsHousehold(typed, h.Name))
+                    .OrderBy(h => h.Name)
+                    .Take(MaxSearchResults)
+                    .Select(h => new DirectoryEntry("household", h.Id, h.Name)));
+            return Results.Ok(entries);
         }).RequireRateLimiting(RateLimits.Search);
     }
 }
