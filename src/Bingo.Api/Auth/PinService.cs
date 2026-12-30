@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Bingo.Api.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Bingo.Api.Auth;
 
@@ -16,7 +17,12 @@ public sealed partial class PinService(TimeProvider clock)
     public const int MaxAttempts = 5;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
-    private static readonly PasswordHasher<object> Hasher = new();
+    // A four-digit PIN has 10,000 possible values, so no amount of hashing work keeps a stolen
+    // database safe: trying them all takes minutes at most. The default 100,000 rounds bought nothing
+    // but a slow import (a whole ward took minutes on a small server), so this uses 10,000.
+    // Hashes made with more rounds still verify.
+    private static readonly PasswordHasher<object> Hasher =
+        new(Options.Create(new PasswordHasherOptions { IterationCount = 10_000 }));
     private static readonly object HashUser = new();
 
     [GeneratedRegex(@"^\d{4}$")]

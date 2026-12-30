@@ -23,6 +23,13 @@ builder.Services.AddSingleton<PinService>();
 builder.Services.AddScoped<CardService>();
 builder.Services.AddScoped<CsvImporter>();
 
+// The ward list is imported after the site is up, not before: see WardListImportService.
+var importDirectory = builder.Configuration["Bingo:ImportDirectory"] is { Length: > 0 } configuredImport
+    ? Path.GetFullPath(configuredImport, builder.Environment.ContentRootPath)
+    : Path.Combine(dataDirectory, "import");
+builder.Services.AddSingleton(new WardListImportSettings(importDirectory));
+builder.Services.AddHostedService<WardListImportService>();
+
 builder.Services.AddDbContext<BingoDb>(options =>
     options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "bingo.db")};Default Timeout=30"));
 
@@ -86,20 +93,6 @@ using (var scope = app.Services.CreateScope())
     await db.Database.CloseConnectionAsync();
     if (!string.Equals(journalMode, "delete", StringComparison.OrdinalIgnoreCase))
         app.Logger.LogError("The database is in {JournalMode} journal mode and could not be switched to the rollback journal. On a network share this risks locking errors.", journalMode);
-
-    var importDirectory = app.Configuration["Bingo:ImportDirectory"] is { Length: > 0 } configured
-        ? Path.GetFullPath(configured, app.Environment.ContentRootPath)
-        : Path.Combine(dataDirectory, "import");
-    var householdsCsv = Path.Combine(importDirectory, CsvImporter.HouseholdsFile);
-    var peopleCsv = Path.Combine(importDirectory, CsvImporter.PeopleFile);
-    if (File.Exists(householdsCsv) && File.Exists(peopleCsv))
-    {
-        var importer = scope.ServiceProvider.GetRequiredService<CsvImporter>();
-        var result = await importer.ImportAsync(await File.ReadAllTextAsync(householdsCsv), await File.ReadAllTextAsync(peopleCsv));
-        app.Logger.LogInformation("Ward list import from {Directory}: {Households} households and {People} people added.",
-            importDirectory, result.HouseholdsAdded, result.PeopleAdded);
-        foreach (var problem in result.Problems) app.Logger.LogWarning("Ward list import: {Problem}", problem);
-    }
 }
 
 // App Service's Linux images can add this middleware themselves (ASPNETCORE_FORWARDEDHEADERS_ENABLED).
