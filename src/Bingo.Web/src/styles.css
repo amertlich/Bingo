@@ -248,15 +248,13 @@ button:disabled {
   color: #fff;
 }
 
-.cell-goal.is-selected,
-.cell.in-line {
+.cell-goal.is-selected {
   box-shadow: inset 0 0 0 3px var(--ink);
 }
 
-/* On a finished space the dark ring is lost against the fill, so a line shows as a white band set just inside the edge. */
-.cell-goal.is-done.in-line {
-  box-shadow: inset 0 0 0 1.5px var(--accent), inset 0 0 0 3.5px #fff;
-  padding-inline: clamp(6px, calc(3cqi - 8px), 12px);
+/* A finished line picks up the theme square's yellow, so the five cells read as one lit row. */
+.cell.in-line {
+  box-shadow: inset 0 0 0 3px var(--theme-sun);
 }
 
 .cell-free,
@@ -1058,7 +1056,7 @@ button:disabled {
   text-wrap: balance;
 }
 
-/* In a finished line the dark ring other cells fall back to would vanish on this square, so its own outline thickens. */
+/* In a finished line the theme square's own outline thickens to match its neighbors. */
 .cell-theme.in-line {
   box-shadow: inset 0 0 0 4px var(--theme-sun);
 }
