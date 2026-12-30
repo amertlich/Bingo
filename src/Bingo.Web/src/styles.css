@@ -12,6 +12,9 @@
   --link: #006580;
   --heading: #226e93;
   --accent-pale: #dce9ef;
+  /* The theme square in the middle of the card: deep blue with a warm yellow sun. */
+  --theme-ground: #10243a;
+  --theme-sun: #f5b323;
   --error: #a3182c;
   --text: Lato, Arial, system-ui, sans-serif;
 }
@@ -1039,6 +1042,8 @@ button:disabled {
 .cell-theme {
   flex-direction: column;
   gap: clamp(2px, 1cqi, 8px);
+  background: var(--theme-ground);
+  box-shadow: inset 0 0 0 2px var(--theme-sun);
   font-family: var(--text);
   font-weight: 700;
   font-size: 1em;
@@ -1047,7 +1052,13 @@ button:disabled {
   text-wrap: balance;
 }
 
+/* In a finished line the other cells get a dark ring, which would vanish on this square. */
+.cell-theme.in-line {
+  box-shadow: inset 0 0 0 4px var(--theme-sun);
+}
+
 .theme-sun {
   flex: none;
-  width: clamp(22px, 7cqi, 44px);
+  width: clamp(24px, 8cqi, 48px);
+  color: var(--theme-sun);
 }
