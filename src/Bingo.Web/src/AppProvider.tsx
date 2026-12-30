@@ -202,7 +202,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           kind && ((current) => withChange(current, who, goalId, kind, change)),
         )
       },
-      addMember: (firstName, pin) => guard(() => api.addMember(firstName, pin)),
+      addMember: (firstName, lastName, pin) => guard(() => api.addMember(firstName, lastName, pin)),
       clearError: () => setError(null),
     }
   }, [card, session, household, error, guard, unsaved])

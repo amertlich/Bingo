@@ -98,7 +98,8 @@ households.csv:  Household,Pin
 people.csv:      Household,FirstName,LastName,Pin
 ```
 
-`Household` in `people.csv` must match a name in `households.csv`. PINs are four digits; keep
+`Household` in `people.csv` must match a name in `households.csv`. Every person needs a first and a
+last name, because that is how they find their card. PINs are four digits; keep
 leading zeros. Shortly after it starts, the app imports both files from the `import` folder inside its data
 folder, if they are there. The site comes up first and the list fills in behind it over the next
 few seconds; if the app stops partway, the next start carries on from where it got to. The app
@@ -110,23 +111,26 @@ added, that no files were waiting, or that the folder holds files but not the tw
 their names, so a misnamed file is easy to spot). Rows it had to skip (a missing column, a PIN that
 is not four digits) are listed too.
 
+The import never adds to a household that someone created from the sign-in page, even one with
+the same name: that household belongs to whoever made it. Such rows are skipped and reported, and
+giving the row a different household name imports it.
+
 **Do not commit the real list.** It has names and PINs. `App_Data/` is ignored by git.
 
 ## Signing in
 
-People find their name or household by typing part of it, then enter a PIN. A person's PIN opens
+People find their card by entering their first and last name, in either order, then enter a PIN. The
+search answers a full name only, so it never lists people the visitor did not already know. A person's PIN opens
 their card and their household's card; a household PIN opens the household card only. Anyone
 signed in to a household can mark progress for its members and add someone the list missed.
 
-PINs are hashed, but with only 10,000 possibilities the hash is not what protects them. Five
-wrong PINs lock that name for 15 minutes; the count is kept in the database, so guesses sent at
-the same moment cannot slip past it.
+PINs are stored hashed, and repeated wrong PINs lock a name for a while. Changing a PIN asks for
+the current one and signs out every other device that used the old PIN.
 
-Changing a PIN asks for the current one and signs out every other device that used the old PIN.
-
-The name search and sign-in are also limited per address (`Bingo:SearchesPerMinute`,
-`Bingo:SignInsPerMinute`). The limits are generous because a whole congregation on the
-meetinghouse Wi-Fi shares one address.
+When a name is not found, the sign-in page can offer to create a new household, for someone the
+ward list missed entirely. That needs a six-digit creation code, which you set as the app setting
+`Bingo__HouseholdCreationCode` and give to whoever needs it. With no code set, the option does not
+appear.
 
 ## Deploying to Azure App Service
 
@@ -145,6 +149,3 @@ SQLite on App Service has two limits to respect:
 - `/home` is a network share. The app keeps SQLite out of WAL mode for that reason and logs an
   error at startup if it cannot. Test a few people marking spaces at once on the real App Service
   early, and move to Azure SQL if writes fail.
-
-The per-address limits rely on App Service passing the caller's address in `X-Forwarded-For`.
-After the first deploy, check that sign-in attempts from two networks are counted separately.
