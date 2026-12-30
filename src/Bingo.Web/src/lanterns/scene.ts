@@ -6,7 +6,7 @@ import {
 import type { PublicMessage } from '../api'
 import { createDesigns } from './designs'
 import type { Design } from './designs'
-import { createTemple, TEMPLE_AROUND, TEMPLE_GROUND } from './temple'
+import { createTemple, TEMPLE_GROUND, templeAround } from './temple'
 
 export interface LanternScene {
   /** Flies to one lantern, or back out among them with null. */
@@ -44,6 +44,8 @@ const POOL = 26
 const HEIGHT = 2.75
 const WIDTH = 2.35
 const FOV = 50
+/** How the temple is turned at the first lantern: its east front, with the long side running away behind. */
+const TEMPLE_ANGLE = -0.62
 
 /** The same scatter every visit: a number from 0 to 1 for each lantern and purpose. */
 function scatter(index: number, salt: number) {
@@ -140,6 +142,7 @@ const skyVertex = /* glsl */ `
 `
 // Deep blue overhead, a last band of dusk low down, and two ranges of mountains around the valley.
 const skyFragment = /* glsl */ `
+  uniform float around;
   varying vec3 vWay;
   float ridge(float a, float seed) {
     return sin(a * 3.0 + seed) * 0.5 + sin(a * 7.0 + seed * 2.3) * 0.27 + sin(a * 17.0 + seed * 4.1) * 0.12
@@ -154,10 +157,13 @@ const skyFragment = /* glsl */ `
     float back = -0.17 + 0.060 * ridge(a, 1.7);
     float front = -0.27 + 0.055 * ridge(a * 1.3, 5.2);
     // The near range rises to a level hilltop for the temple.
-    float hill = smoothstep(0.26, 0.085, abs(a - (${TEMPLE_AROUND.toFixed(3)})));
+    float hill = smoothstep(0.32, 0.11, abs(a - around));
     front = mix(front, ${TEMPLE_GROUND.toFixed(3)}, hill);
     color = mix(color, vec3(0.050, 0.085, 0.145), smoothstep(0.003, -0.003, way.y - back));
     color = mix(color, vec3(0.020, 0.038, 0.072), smoothstep(0.003, -0.003, way.y - front));
+    // The floodlights spill onto the lawn and into the air around the walls.
+    vec2 off = vec2((a - around) * 0.8, way.y - (${TEMPLE_GROUND.toFixed(3)}) - 0.045);
+    color += vec3(0.34, 0.20, 0.09) * exp(-dot(off, off) * 95.0);
     gl_FragColor = vec4(color, 1.0);
   }
 `
@@ -329,6 +335,12 @@ function createLantern(designs: Design[], plane: BufferGeometry) {
 /** Throws when the browser cannot give a WebGL context; the page then shows the messages as a list. */
 export function createLanternScene({ canvas, messages, showNames, start: startAt, still, onPick, onStep, onLost }: Options): LanternScene {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
+  // Three layers, drawn in turn: the sky, the temple in front of it, then the lanterns over both.
+  renderer.autoClear = false
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  const farScene = new Scene()
   const scene = new Scene()
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 200)
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -336,7 +348,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   const designs = createDesigns()
   const plane = new PlaneGeometry(1, 1)
   const skyGeometry = new SphereGeometry(100, 48, 32)
-  const skyMaterial = new ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide, depthWrite: false })
+  const skyMaterial = new ShaderMaterial({ uniforms: { around: { value: 0 } }, vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide, depthWrite: false })
   const starsGeometry = starGeometry()
   const starMaterial = new ShaderMaterial({
     uniforms: { dpr: { value: 1 } }, vertexShader: starVertex, fragmentShader: starFragment,
@@ -345,11 +357,10 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   const backdrop = new Group()
   const sky = new Mesh(skyGeometry, skyMaterial)
   const stars = new Points(starsGeometry, starMaterial)
-  sky.renderOrder = -2
-  stars.renderOrder = -1.5
-  const temple = createTemple(80)
-  backdrop.add(sky, stars, temple.group)
-  scene.add(backdrop)
+  sky.renderOrder = -1
+  const temple = createTemple(anisotropy)
+  backdrop.add(sky, stars)
+  farScene.add(backdrop)
 
   const last = messages.length - 1
   const pool = Array.from({ length: Math.min(POOL, messages.length) }, () => createLantern(designs, plane))
@@ -393,6 +404,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
     starMaterial.uniforms.dpr.value = dpr
     aspect = clientWidth / clientHeight
     camera.aspect = aspect
+    skyMaterial.uniforms.around.value = templeAround(aspect)
     camera.updateProjectionMatrix()
   }
 
@@ -474,6 +486,13 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
       }
       lantern.group.visible = opacity > 0.01
     }
+    renderer.clear()
+    renderer.render(farScene, camera)
+    // Every move shows more of one side of the temple: floating onward walks slowly around it, and
+    // stepping or looking to the side turns it a little.
+    const onward = (LEAD - camera.position.z) / SPACING
+    temple.render(renderer, camera, templeAround(aspect), TEMPLE_ANGLE + onward * 0.06 - camera.position.x * 0.12 + look * 1.1)
+    renderer.clearDepth()
     renderer.render(scene, camera)
   }
 
