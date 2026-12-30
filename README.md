@@ -95,8 +95,10 @@ people.csv:      Household,FirstName,LastName,Pin
 ```
 
 `Household` in `people.csv` must match a name in `households.csv`. PINs are four digits; keep
-leading zeros. At startup the app imports both files from the `import` folder inside its data folder, if they are
-there. The app creates that folder, and the file names can be in any letter case. It only adds
+leading zeros. Shortly after it starts, the app imports both files from the `import` folder inside its data
+folder, if they are there. The site comes up first and the list fills in behind it over the next
+few seconds; if the app stops partway, the next start carries on from where it got to. The app
+creates the folder, and the file names can be in any letter case. It only adds
 households and people that are missing, so importing again never resets a PIN someone has changed.
 
 Every start writes one line to the log saying what happened: how many households and people were

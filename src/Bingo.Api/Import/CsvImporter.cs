@@ -13,11 +13,15 @@ public sealed record ImportResult(int HouseholdsAdded, int PeopleAdded, List<str
 ///   people.csv      Household,FirstName,LastName,Pin
 /// Only missing households and people are added, so running it again never resets a PIN
 /// someone has changed or touches progress.
+///
+/// Hashing a PIN is deliberately slow, and a whole ward is several hundred of them. So the work is
+/// saved every few rows: if the app stops partway, the next run picks up where this one left off.
 /// </summary>
 public sealed class CsvImporter(BingoDb db, TimeProvider clock)
 {
     public const string HouseholdsFile = "households.csv";
     public const string PeopleFile = "people.csv";
+    private const int SaveEvery = 25;
 
     public async Task<ImportResult> ImportAsync(string householdsCsv, string peopleCsv, CancellationToken ct = default)
     {
@@ -27,7 +31,14 @@ public sealed class CsvImporter(BingoDb db, TimeProvider clock)
 
         var households = await db.Households.Include(h => h.People).ToListAsync(ct);
         var byName = households.ToDictionary(h => h.Name, StringComparer.OrdinalIgnoreCase);
-        int householdsAdded = 0, peopleAdded = 0;
+        int householdsAdded = 0, peopleAdded = 0, unsaved = 0;
+
+        async Task SaveSomeAsync()
+        {
+            if (++unsaved < SaveEvery) return;
+            await db.SaveChangesAsync(ct);
+            unsaved = 0;
+        }
 
         foreach (var (line, row) in householdRows)
         {
@@ -40,6 +51,7 @@ public sealed class CsvImporter(BingoDb db, TimeProvider clock)
             db.Households.Add(household);
             byName[name] = household;
             householdsAdded++;
+            await SaveSomeAsync();
         }
 
         foreach (var (line, row) in peopleRows)
@@ -63,6 +75,7 @@ public sealed class CsvImporter(BingoDb db, TimeProvider clock)
                 CreatedUtc = clock.GetUtcNow().UtcDateTime,
             });
             peopleAdded++;
+            await SaveSomeAsync();
         }
 
         await db.SaveChangesAsync(ct);

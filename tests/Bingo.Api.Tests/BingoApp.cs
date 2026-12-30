@@ -43,6 +43,19 @@ public sealed class BingoApp : WebApplicationFactory<Program>
 
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "bingo-tests-" + Guid.NewGuid().ToString("N"));
 
+    /// <summary>
+    /// Puts the ward list in the app's import folder before it starts, the way it arrives on the
+    /// server, under file names whose case does not match what the app looks for.
+    /// </summary>
+    public BingoApp WithWardListWaiting()
+    {
+        var import = Path.Combine(_dataDirectory, "import");
+        Directory.CreateDirectory(import);
+        File.WriteAllText(Path.Combine(import, "Households.CSV"), Households);
+        File.WriteAllText(Path.Combine(import, "People.csv"), People);
+        return this;
+    }
+
     public BingoApp()
     {
         // The session cookie is Secure outside development, so talk to the app over https.

@@ -23,6 +23,13 @@ builder.Services.AddSingleton<PinService>();
 builder.Services.AddScoped<CardService>();
 builder.Services.AddScoped<CsvImporter>();
 
+// The ward list is imported after the site is up, not before: see WardListImportService.
+var importDirectory = builder.Configuration["Bingo:ImportDirectory"] is { Length: > 0 } configuredImport
+    ? Path.GetFullPath(configuredImport, builder.Environment.ContentRootPath)
+    : Path.Combine(dataDirectory, "import");
+builder.Services.AddSingleton(new WardListImportSettings(importDirectory));
+builder.Services.AddHostedService<WardListImportService>();
+
 builder.Services.AddDbContext<BingoDb>(options =>
     options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "bingo.db")};Default Timeout=30"));
 
@@ -86,35 +93,6 @@ using (var scope = app.Services.CreateScope())
     await db.Database.CloseConnectionAsync();
     if (!string.Equals(journalMode, "delete", StringComparison.OrdinalIgnoreCase))
         app.Logger.LogError("The database is in {JournalMode} journal mode and could not be switched to the rollback journal. On a network share this risks locking errors.", journalMode);
-
-    var importDirectory = app.Configuration["Bingo:ImportDirectory"] is { Length: > 0 } configured
-        ? Path.GetFullPath(configured, app.Environment.ContentRootPath)
-        : Path.Combine(dataDirectory, "import");
-    // The folder is created so there is somewhere obvious to put the files, and the names are matched
-    // without regard to case: "Households.csv" is a different file from "households.csv" on Linux.
-    Directory.CreateDirectory(importDirectory);
-    var waiting = Directory.EnumerateFiles(importDirectory).ToList();
-    string? Find(string name) => waiting.FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase));
-    var householdsCsv = Find(CsvImporter.HouseholdsFile);
-    var peopleCsv = Find(CsvImporter.PeopleFile);
-    if (householdsCsv is not null && peopleCsv is not null)
-    {
-        var importer = scope.ServiceProvider.GetRequiredService<CsvImporter>();
-        var result = await importer.ImportAsync(await File.ReadAllTextAsync(householdsCsv), await File.ReadAllTextAsync(peopleCsv));
-        app.Logger.LogInformation("Ward list import from {Directory}: {Households} households and {People} people added.",
-            importDirectory, result.HouseholdsAdded, result.PeopleAdded);
-        foreach (var problem in result.Problems) app.Logger.LogWarning("Ward list import: {Problem}", problem);
-    }
-    else if (waiting.Count > 0)
-    {
-        // Say what was found, so a misnamed file is obvious from the log alone.
-        app.Logger.LogWarning("Ward list import: nothing imported. {Directory} needs both {HouseholdsFile} and {PeopleFile} but holds: {Found}.",
-            importDirectory, CsvImporter.HouseholdsFile, CsvImporter.PeopleFile, string.Join(", ", waiting.Select(Path.GetFileName)));
-    }
-    else
-    {
-        app.Logger.LogInformation("Ward list import: no files waiting in {Directory}.", importDirectory);
-    }
 }
 
 // App Service's Linux images can add this middleware themselves (ASPNETCORE_FORWARDEDHEADERS_ENABLED).
