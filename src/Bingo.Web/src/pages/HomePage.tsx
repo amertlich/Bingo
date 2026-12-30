@@ -4,7 +4,7 @@ import { api } from '../api'
 import type { Goal, WardStats } from '../api'
 import { useApp } from '../appState'
 import BingoGrid from '../components/BingoGrid'
-import { LanternIcon } from '../components/icons'
+import { LanternIcon, PrintIcon } from '../components/icons'
 import SiteHeader, { MAIN_SITE } from '../components/SiteHeader'
 import { longDate } from '../text'
 
@@ -76,7 +76,13 @@ export default function HomePage() {
                 }
               }}
             />
-            <p className="note">The number on each space is how many households have finished it. Darker spaces are further along.</p>
+            <div className="ward-card-foot">
+              <p className="note">The number on each space is how many households have finished it. Darker spaces are further along.</p>
+              {/* Made ahead of time from goals.json: see "The printed card" in the README. */}
+              <a className="button print-button" href="/ward-bingo-card.pdf" download={`Ward Bingo ${card.year}.pdf`} aria-label="Print: download the card as a PDF">
+                <PrintIcon />Print
+              </a>
+            </div>
           </div>
 
           {picked && (

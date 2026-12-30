@@ -65,6 +65,24 @@ To release a new space, replace a `null` in the grid with a goal id and add the 
 Changing the file needs a restart. Removing a goal or checklist item hides its progress without
 deleting it.
 
+## The printed card
+
+The Print button under the ward card downloads `src/Bingo.Web/public/ward-bingo-card.pdf`, a one-page
+letter-size card with an illustration for each space. It is a blank card, the same for everyone, with
+no names or progress on it.
+
+The PDF is made ahead of time, so **make it again after changing `goals.json`** and commit the result:
+
+```sh
+cd src/Bingo.Web
+npm install --no-save playwright && npx playwright install chromium   # the first time only
+npm run print-card
+```
+
+The illustrations are in `src/Bingo.Web/print-card/art.mjs`, by goal id. A new goal on the grid needs one
+there, and the command stops and names any that are missing. The layout and wording are in `build.mjs`, in the same folder.
+A goal with an `opens` date always prints "Opens Feb 25", and a goal's `replacedBy` is not printed.
+
 ## The link preview
 
 When the site's address is shared in Messages, Slack and similar apps, they show the title,
