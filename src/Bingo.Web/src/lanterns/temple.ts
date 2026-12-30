@@ -6,7 +6,7 @@ import type { WebGLRenderer } from 'three'
 
 /**
  * A model of the Logan Utah Temple, in feet: x runs across it, y up from the ground, and z along it with
- * the taller east tower at the +z end. It is built from a few kinds of block below, so no model file
+ * the taller east tower at the +z end, which puts north at +x. It is built from a few kinds of block below, so no model file
  * has to be downloaded.
  */
 
@@ -167,8 +167,8 @@ function buildTemple() {
     for (let i = 0; i < BAYS; i++) {
       const middle = -66 + (i + 0.5) * bay
       battlements(on, middle - bay / 2 + 2.6, middle + bay / 2 - 2.6, 91, 3, 3)
-      // The annexes stand against the last two bays.
-      if (side * middle > 36) continue
+      // The addition covers the last two bays on the north.
+      if (side > 0 && middle > 36) continue
       opening(on, middle, 5.4, 52, 74, 'trim', 'glass')
       opening(on, middle, 5.4, 17, 38, 'trim', 'glass')
       opening(on, middle, 4.4, 3, 8, 'trim', 'glass', 0.6)
@@ -179,12 +179,13 @@ function buildTemple() {
       battlements(face, side > 0 ? 24 : -39, side > 0 ? 39 : -24, 91, 3, 3)
     }
 
-    // A lower block on each side, toward the west end.
-    const x = 54 * side
+    // The lower addition stands on the north side only, toward the west end.
+    if (side < 0) continue
+    const x = 54
     box('stone', x, -51, [11, 17], [0, 72])
     box('roof', x, -51, [10, 16], [72, 72.5])
     for (const y of [12, 40, 65]) box('trim', x, -51, [11.7, 17.7], [y, y + 1.4])
-    for (const [face, reach] of [[wall(65 * side, -51, RIGHT * side), 17], [wall(x, -34, 0), 11], [wall(x, -68, Math.PI), 11]] as const) {
+    for (const [face, reach] of [[wall(65, -51, RIGHT), 17], [wall(x, -34, 0), 11], [wall(x, -68, Math.PI), 11]] as const) {
       for (const along of [-reach + 2, reach - 2]) buttress(face, along, 4, 77, 2.4, [12, 40, 65])
       if (reach > 11) buttress(face, 0, 3.6, 77, 2.4, [12, 40, 65])
       for (const along of reach > 11 ? [-7.5, 7.5] : [0]) {
