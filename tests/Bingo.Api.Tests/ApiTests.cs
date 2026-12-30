@@ -349,6 +349,21 @@ public class ApiTests : IAsyncLifetime
         Assert.Equal("Marta J.", (await client.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages"))!.Messages.Single().Name);
     }
 
+    [Fact]
+    public async Task A_search_tells_namesakes_in_a_household_apart_even_when_it_finds_only_one()
+    {
+        var (sam, marta) = (await _app.PersonIdAsync("Sam"), await _app.PersonIdAsync("Marta"));
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
+            await db.People.Where(p => p.Id == sam).ExecuteUpdateAsync(s => s.SetProperty(p => p.FirstName, "John Mark"));
+            await db.People.Where(p => p.Id == marta).ExecuteUpdateAsync(s => s.SetProperty(p => p.FirstName, "John Paul"));
+        }
+
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=paul%20jensen");
+        Assert.Equal("John Paul Jensen", found!.Single(e => e.Kind == "person").Name);
+    }
+
     [Theory]
     [InlineData("Marta", false, "Marta")]
     [InlineData("Marta Ann Louise", false, "Marta")]

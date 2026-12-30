@@ -68,7 +68,8 @@ public static class PublicEndpoints
             // The whole ward is a few hundred rows, so the matching is done here, where it can
             // ignore accents, punctuation and word order.
             var households = await db.Households.AsNoTracking().Select(h => new { h.Id, h.Name }).ToListAsync(ct);
-            var people = (await db.People.AsNoTracking().ToListAsync(ct))
+            var everyone = await db.People.AsNoTracking().ToListAsync(ct);
+            var people = everyone
                 .Where(p => NameMatcher.IsPerson(typed, p.FirstName, p.LastName))
                 .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
                 .Take(MaxSearchResults)
@@ -77,7 +78,8 @@ public static class PublicEndpoints
             var householdNames = households.ToDictionary(h => h.Id, h => h.Name);
             var theirHouseholds = people.Select(p => p.HouseholdId).ToHashSet();
 
-            var firstNames = ShownName.FirstNames(people);
+            // Worked out from the whole household, so someone found alone is still told apart from a namesake.
+            var firstNames = ShownName.FirstNames(everyone.Where(p => theirHouseholds.Contains(p.HouseholdId)));
             var entries = people
                 .Select(p => new DirectoryEntry("person", p.Id, $"{firstNames[p.Id]} {p.LastName}".Trim(), householdNames.GetValueOrDefault(p.HouseholdId)))
                 .Concat(households
