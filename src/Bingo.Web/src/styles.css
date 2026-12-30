@@ -219,9 +219,10 @@ button:disabled {
 }
 
 .bingo-grid {
-  font-size: clamp(11.5px, 2.3cqi, 15px);
-  line-height: 1.2;
-  font-weight: 700;
+  font-size: clamp(11.5px, 2.5cqi, 15.5px);
+  line-height: 1.25;
+  /* Regular weight: Lato's bold clots at this size, most of all on Windows. */
+  font-weight: 400;
 }
 
 .cell {
@@ -246,6 +247,8 @@ button:disabled {
 .cell-goal.is-done {
   background: var(--accent);
   color: #fff;
+  /* White on blue reads thinner than dark on white, so finished spaces keep the bold. */
+  font-weight: 700;
 }
 
 .cell-goal.is-selected {
