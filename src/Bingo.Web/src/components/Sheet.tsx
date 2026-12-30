@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useApp } from '../appState'
 import { CloseIcon } from './icons'
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
  */
 export default function Sheet({ title, description, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const { error } = useApp()
 
   useEffect(() => {
     const dialog = ref.current
@@ -51,6 +53,8 @@ export default function Sheet({ title, description, onClose, children }: Props) 
         </div>
         {description && <p className="sheet-description">{description}</p>}
         {children}
+        {/* The message on screen sits outside this dialog, where a screen reader cannot reach it while the sheet is open. */}
+        {error && <p className="visually-hidden" role="alert">{error}</p>}
       </div>
     </dialog>
   )

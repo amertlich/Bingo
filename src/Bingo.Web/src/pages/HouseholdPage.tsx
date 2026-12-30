@@ -17,7 +17,7 @@ const letter = (member: Member) => member.firstName.charAt(0).toUpperCase()
 
 /** The card a household shares: a space is filled as soon as one member finishes it. */
 export default function HouseholdPage() {
-  const { card, session, household, setProgress, error } = useApp()
+  const { card, session, household, setProgress } = useApp()
   const [openGoalId, setOpenGoalId] = useState<string | null>(null)
   const [sheet, setSheet] = useState<'pin' | 'add' | null>(null)
 
@@ -74,7 +74,6 @@ export default function HouseholdPage() {
 
       <div className="card-foot">
         <p className="muted small">A letter shows who has finished a space. One person is enough to fill it for the household.</p>
-        {error && <p className="form-error" role="alert">{error}</p>}
         <div className="button-row">
           <button type="button" className="button button-outline" onClick={() => setSheet('add')}>Add a person</button>
           {/* The household PIN can only be changed by someone who signed in with it. */}

@@ -11,7 +11,7 @@ import { bingoText, longDate } from '../text'
 
 /** One person's own card. */
 export default function CardPage() {
-  const { card, session, household, setProgress, error } = useApp()
+  const { card, session, household, setProgress } = useApp()
   const [openGoalId, setOpenGoalId] = useState<string | null>(null)
   const [pinOpen, setPinOpen] = useState(false)
 
@@ -56,7 +56,6 @@ export default function CardPage() {
 
       <div className="card-foot">
         <p className="muted small">Tap a space to see what it asks and mark your progress.</p>
-        {error && <p className="form-error" role="alert">{error}</p>}
         <button type="button" className="button button-outline" onClick={() => setPinOpen(true)}>Change PIN</button>
       </div>
 
