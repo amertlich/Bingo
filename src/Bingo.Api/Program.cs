@@ -60,7 +60,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 // Per-address limits on the name search and on signing in.
-var searchesPerMinute = builder.Configuration.GetValue("Bingo:SearchesPerMinute", 600);
+var searchesPerMinute = builder.Configuration.GetValue("Bingo:SearchesPerMinute", 60);
 var signInsPerMinute = builder.Configuration.GetValue("Bingo:SignInsPerMinute", 120);
 builder.Services.AddRateLimiter(options =>
 {

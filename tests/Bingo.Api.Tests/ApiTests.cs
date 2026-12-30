@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Bingo.Api.Auth;
 using Bingo.Api.Endpoints;
 using Bingo.Api.Goals;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Bingo.Api.Tests;
 
@@ -48,7 +49,8 @@ public class ApiTests : IAsyncLifetime
     [InlineData("jensen marta")]
     [InlineData("Jensen, Marta")]
     [InlineData("  MARTA   JENSEN ")]
-    [InlineData("mar jensen")]
+    [InlineData("mart jensen")]
+    [InlineData("Marta Lee Jensen")]
     public async Task The_name_search_finds_a_person_however_the_name_is_typed(string typed)
     {
         var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>($"/api/directory?q={Uri.EscapeDataString(typed)}");
@@ -299,6 +301,27 @@ public class ApiTests : IAsyncLifetime
     public async Task The_database_uses_the_rollback_journal()
     {
         Assert.Equal("delete", await _app.JournalModeAsync());
+    }
+
+    [Fact]
+    public async Task Someone_added_with_their_own_last_name_is_found_by_it()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        await client.PostAsJsonAsync("/api/household/members", new { firstName = "Grace", lastName = "Okafor-Lund", pin = "0611" });
+
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=grace%20lund");
+        Assert.Equal(["Grace Okafor-Lund", "Jensen household"], found!.Select(f => f.Name));
+    }
+
+    [Fact]
+    public async Task The_import_skips_a_person_with_no_last_name_and_says_so()
+    {
+        using var scope = _app.Services.CreateScope();
+        var importer = scope.ServiceProvider.GetRequiredService<Bingo.Api.Import.CsvImporter>();
+        var result = await importer.ImportAsync(BingoApp.Households, "Household,FirstName,LastName,Pin\nJensen household,Cher,,0101\n");
+
+        Assert.Equal(0, result.PeopleAdded);
+        Assert.Contains(result.Problems, p => p.Contains("last name for Cher is blank"));
     }
 
     [Fact]

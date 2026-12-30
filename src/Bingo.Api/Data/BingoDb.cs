@@ -21,6 +21,11 @@ public class Household : IPinHolder
     public int PinVersion { get; set; }
     public int FailedPinAttempts { get; set; }
     public DateTime? LockedUntilUtc { get; set; }
+    /// <summary>
+    /// True when someone set this household up from the sign-in page. The ward list import never
+    /// adds to such a household, even one with the same name: it belongs to whoever made it.
+    /// </summary>
+    public bool CreatedInApp { get; set; }
     public List<Person> People { get; set; } = [];
     public List<HouseholdProgress> Progress { get; set; } = [];
 }

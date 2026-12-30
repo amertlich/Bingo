@@ -44,7 +44,14 @@ public sealed class CsvImporter(BingoDb db, TimeProvider clock)
         {
             var name = row["household"];
             if (name.Length == 0) { problems.Add($"{HouseholdsFile} line {line}: household name is blank."); continue; }
-            if (byName.ContainsKey(name)) continue;
+            if (byName.TryGetValue(name, out var existing))
+            {
+                // Someone made a household with this name from the sign-in page. It is theirs, and it
+                // may not be this family at all, so nothing from the list is added to it.
+                if (existing.CreatedInApp)
+                    problems.Add($"{HouseholdsFile} line {line}: a household named \"{name}\" was created in the app, so this row and its people were skipped. Give the row a different name to import it.");
+                continue;
+            }
             if (!PinService.IsValidPin(row["pin"])) { problems.Add($"{HouseholdsFile} line {line}: PIN for \"{name}\" must be four digits."); continue; }
 
             var household = new Household { Name = name, PinHash = PinService.Hash(row["pin"]) };
@@ -59,11 +66,14 @@ public sealed class CsvImporter(BingoDb db, TimeProvider clock)
             var first = row["firstname"];
             var last = row["lastname"];
             if (first.Length == 0) { problems.Add($"{PeopleFile} line {line}: first name is blank."); continue; }
+            // People are found by first and last name, so someone without a last name could never sign in.
+            if (last.Length == 0) { problems.Add($"{PeopleFile} line {line}: last name for {first} is blank."); continue; }
             if (!byName.TryGetValue(row["household"], out var household))
             {
                 problems.Add($"{PeopleFile} line {line}: household \"{row["household"]}\" is not in {HouseholdsFile}.");
                 continue;
             }
+            if (household.CreatedInApp) continue;
             if (household.People.Any(p => Same(p.FirstName, first) && Same(p.LastName, last))) continue;
             if (!PinService.IsValidPin(row["pin"])) { problems.Add($"{PeopleFile} line {line}: PIN for {first} {last} must be four digits."); continue; }
 

@@ -162,5 +162,6 @@ export const api = {
     request<Household>('PUT', `/people/${personId}/progress/${encodeURIComponent(goalId)}`, change),
   setHouseholdProgress: (goalId: string, change: ProgressChange) =>
     request<Household>('PUT', `/household/progress/${encodeURIComponent(goalId)}`, change),
-  addMember: (firstName: string, pin: string) => request<Household>('POST', '/household/members', { firstName, pin }),
+  addMember: (firstName: string, lastName: string, pin: string) =>
+    request<Household>('POST', '/household/members', { firstName, lastName, pin }),
 }

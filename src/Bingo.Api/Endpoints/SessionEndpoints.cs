@@ -55,7 +55,7 @@ public static class SessionEndpoints
         {
             if (!creation.Enabled) return Results.NotFound();
 
-            var check = creation.Check(request.CreationCode);
+            var check = creation.Check(request.CreationCode, http.Connection.RemoteIpAddress?.ToString() ?? "unknown");
             if (check == CreationCodeCheck.Paused)
                 return Results.Json(new { error = "paused", message = "Too many wrong codes. Try again in a few minutes." }, statusCode: StatusCodes.Status429TooManyRequests);
             if (check == CreationCodeCheck.Wrong)
@@ -72,7 +72,7 @@ public static class SessionEndpoints
             if (await db.Households.AnyAsync(h => h.Name == householdName, ct))
                 return Invalid("A household with that name already exists. Someone in it can add you from the household card.");
 
-            var household = new Household { Name = householdName, PinHash = PinService.Hash(request.HouseholdPin!) };
+            var household = new Household { Name = householdName, PinHash = PinService.Hash(request.HouseholdPin!), CreatedInApp = true };
             var person = new Person
             {
                 FirstName = firstName,

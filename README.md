@@ -98,7 +98,8 @@ households.csv:  Household,Pin
 people.csv:      Household,FirstName,LastName,Pin
 ```
 
-`Household` in `people.csv` must match a name in `households.csv`. PINs are four digits; keep
+`Household` in `people.csv` must match a name in `households.csv`. Every person needs a first and a
+last name, because that is how they find their card. PINs are four digits; keep
 leading zeros. Shortly after it starts, the app imports both files from the `import` folder inside its data
 folder, if they are there. The site comes up first and the list fills in behind it over the next
 few seconds; if the app stops partway, the next start carries on from where it got to. The app
@@ -109,6 +110,10 @@ Every start writes one line to the log saying what happened: how many households
 added, that no files were waiting, or that the folder holds files but not the two it needs (with
 their names, so a misnamed file is easy to spot). Rows it had to skip (a missing column, a PIN that
 is not four digits) are listed too.
+
+The import never adds to a household that someone created from the sign-in page, even one with
+the same name: that household belongs to whoever made it. Such rows are skipped and reported, and
+giving the row a different household name imports it.
 
 **Do not commit the real list.** It has names and PINs. `App_Data/` is ignored by git.
 

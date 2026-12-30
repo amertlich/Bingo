@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using Bingo.Api.Auth;
 using Bingo.Api.Endpoints;
 using Bingo.Api.Goals;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Bingo.Api.Tests;
 
@@ -81,12 +83,12 @@ public class HouseholdCreationTests
     }
 
     [Fact]
-    public async Task Repeated_wrong_codes_pause_creation_even_for_the_right_code()
+    public async Task Repeated_wrong_codes_pause_that_visitor_even_for_the_right_code()
     {
         using var app = new BingoApp().WithCreationCode(Code);
         var client = app.CreateClient();
 
-        for (var i = 0; i < HouseholdCreation.WrongCodesBeforePause; i++)
+        for (var i = 0; i < HouseholdCreation.WrongCodesPerAddress; i++)
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/households", NewHousehold("111111"))).StatusCode);
 
         var paused = await client.PostAsJsonAsync("/api/households", NewHousehold(Code));
@@ -95,6 +97,65 @@ public class HouseholdCreationTests
         app.Clock.Now += HouseholdCreation.PauseDuration + TimeSpan.FromSeconds(1);
         var later = await client.PostAsJsonAsync("/api/households", NewHousehold(Code));
         Assert.Equal(HttpStatusCode.OK, later.StatusCode);
+    }
+
+    private static HouseholdCreation Creation(TestClock clock) => new(
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Bingo:HouseholdCreationCode"] = Code }).Build(),
+        clock);
+
+    [Fact]
+    public void One_visitors_wrong_codes_do_not_shut_out_another()
+    {
+        var creation = Creation(new TestClock());
+        for (var i = 0; i < HouseholdCreation.WrongCodesPerAddress; i++)
+            Assert.Equal(CreationCodeCheck.Wrong, creation.Check("111111", "203.0.113.1"));
+
+        Assert.Equal(CreationCodeCheck.Paused, creation.Check(Code, "203.0.113.1"));
+        Assert.Equal(CreationCodeCheck.Ok, creation.Check(Code, "203.0.113.2"));
+    }
+
+    [Fact]
+    public void Wrong_codes_from_many_addresses_pause_creation_for_everyone()
+    {
+        var creation = Creation(new TestClock());
+        for (var i = 0; i < HouseholdCreation.WrongCodesOverall; i++)
+            Assert.Equal(CreationCodeCheck.Wrong, creation.Check("111111", $"203.0.113.{i}"));
+
+        Assert.Equal(CreationCodeCheck.Paused, creation.Check(Code, "198.51.100.7"));
+    }
+
+    [Fact]
+    public void Old_mistakes_are_forgotten()
+    {
+        var clock = new TestClock();
+        var creation = Creation(clock);
+        for (var i = 0; i < HouseholdCreation.WrongCodesPerAddress - 1; i++) creation.Check("111111", "203.0.113.1");
+
+        clock.Now += HouseholdCreation.CountingWindow + TimeSpan.FromMinutes(1);
+        Assert.Equal(CreationCodeCheck.Wrong, creation.Check("111111", "203.0.113.1"));
+        Assert.Equal(CreationCodeCheck.Ok, creation.Check(Code, "203.0.113.1"));
+    }
+
+    [Fact]
+    public async Task The_ward_list_import_never_adds_to_a_household_made_in_the_app()
+    {
+        using var app = new BingoApp().WithCreationCode(Code);
+        var client = app.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/households", NewHousehold(Code))).StatusCode);
+
+        // A later list has a different family under the same household name.
+        using var scope = app.Services.CreateScope();
+        var importer = scope.ServiceProvider.GetRequiredService<Bingo.Api.Import.CsvImporter>();
+        var result = await importer.ImportAsync(
+            "Household,Pin\nRivera household,1111\nOkafor household,3333\n",
+            "Household,FirstName,LastName,Pin\nRivera household,Luis,Rivera,0101\nOkafor household,Grace,Okafor,0590\n");
+
+        Assert.Equal(1, result.HouseholdsAdded);
+        Assert.Equal(1, result.PeopleAdded);
+        Assert.Contains(result.Problems, p => p.Contains("Rivera household") && p.Contains("created in the app"));
+        var household = await BingoApp.ReadHouseholdAsync(await client.GetAsync("/api/household"));
+        Assert.Equal("Ana", Assert.Single(household.Members).FirstName);
     }
 
     [Fact]
