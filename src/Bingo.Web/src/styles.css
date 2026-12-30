@@ -1069,3 +1069,30 @@ button:disabled {
   width: clamp(24px, 8cqi, 48px);
   color: var(--theme-sun);
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A change that did not save: said along the bottom of the screen, above any open sheet. */
+.toast {
+  position: fixed;
+  inset: auto 12px max(20px, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: min(480px, calc(100vw - 24px));
+  margin: 0 auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 18px;
+  background: var(--error);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
