@@ -59,6 +59,10 @@ Dates are whole days in the ward's time zone, set by `timeZone` at the top of th
 also at the top, is the ward's theme for the year: the free space in the middle of the card shows
 it. Remove it and the square reads "Free space".
 
+There is a surprise in the middle square: tap it twice quickly and sunlight bursts out of it while BINGO
+turns to a gold JESUS, then the card goes back to normal. It is drawn with WebGL in
+`src/Bingo.Web/src/components/sunburst.ts`; a browser without WebGL shows nothing.
+
 To release a new space, replace a `null` in the grid with a goal id and add the goal; give it an
 `opens` date to announce it ahead of time.
 
