@@ -15,7 +15,7 @@ partial class BingoDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230165541_GoalMessages";
+    public override string LastMigrationId => "20261230180255_MessageSendKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -39,6 +39,10 @@ partial class BingoDbModelSnapshot : ModelSnapshot
                 b.Property<int>("PersonId")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("SendKey")
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
                 b.Property<bool>("ShowName")
                     .HasColumnType("INTEGER");
 
@@ -51,7 +55,8 @@ partial class BingoDbModelSnapshot : ModelSnapshot
 
                 b.HasIndex("GoalId");
 
-                b.HasIndex("PersonId");
+                b.HasIndex("PersonId", "SendKey")
+                    .IsUnique();
 
                 b.ToTable("Messages");
             });

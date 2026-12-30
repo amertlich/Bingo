@@ -34,7 +34,11 @@ interface Options {
   onPick: (index: number | null, at: number) => void
   /** A sideways swipe while reading: 1 for the next lantern, -1 for the one before. */
   onStep: (by: 1 | -1) => void
-  onLost: () => void
+  /**
+   * Called once the page is in view again after the browser has dropped the drawing, with the lantern
+   * the view had reached. "blamed" is true when the temple had only just been brought in.
+   */
+  onLost: (at: number, blamed: boolean) => void
   /** Whether to draw the temple, or null to time this device and see. */
   temple: boolean | null
   /** Called when timing the device has settled it, or when the temple could not be drawn. */
@@ -45,8 +49,12 @@ interface Options {
 const SPACING = 2.7
 /** How far in front of the camera the lantern it has reached hangs. */
 const LEAD = 8
+/** A lantern this close to the view has faded out completely. */
+const GONE = 5.6
 /** Only this many lanterns exist at once; they are reused along the way, however many messages there are. */
 const POOL = 26
+/** A drawing dropped this soon after the temple came, in milliseconds, was most likely too much for the device. */
+const BLAME_MS = 20000
 /** The space a lantern of any design needs when it is being read. */
 const HEIGHT = 2.75
 const WIDTH = 2.35
@@ -386,6 +394,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   for (const lantern of pool) scene.add(lantern.group)
 
   let temple: ReturnType<typeof createTemple> | null = null
+  let templeSince = 0
   let templeWanted = templeAtFirst === true
   let trial = templeAtFirst === null ? createTrial() : null
 
@@ -395,6 +404,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
       try {
         temple = createTemple(anisotropy)
         renderer.shadowMap.needsUpdate = true
+        templeSince = performance.now()
       } catch (e) {
         console.error('The temple could not be drawn.', e)
         templeWanted = false
@@ -427,6 +437,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   const aim = new Vector3()
   let focused: number | null = null
   let frame = 0
+  let dropped: { blamed: boolean } | null = null
   let pointer: number | null = null
   /** When the view was last moved by hand. */
   let touched = 0
@@ -460,6 +471,9 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   }
 
   function draw(now: number) {
+    // Phones drop drawings of pages in the background. Frames only come when someone is looking, so it is
+    // time to start over.
+    if (dropped) return onLost(focused ?? Math.round(goal), dropped.blamed)
     frame = requestAnimationFrame(draw)
     judge(now - before)
     const dt = Math.min(0.05, (now - before) / 1000)
@@ -491,8 +505,11 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
     camera.rotation.set(tilt, look, 0, 'YXZ')
     backdrop.position.copy(camera.position)
 
-    // The lanterns on show run from just behind the view into the distance; each keeps its place in the pool.
-    const first = MathUtils.clamp(Math.floor((LEAD - camera.position.z) / SPACING) + 1, 0, Math.max(0, messages.length - pool.length))
+    // However many messages there are, only a pool of lanterns exists. They run from the last one that has
+    // faded out as the view passed it into the distance, and always take in the one being read. Each
+    // keeps its place in the pool.
+    const passed = Math.floor((GONE - camera.position.z) / SPACING)
+    const first = MathUtils.clamp(Math.min(passed, focused ?? passed), 0, Math.max(0, messages.length - pool.length))
     let drawn = 0
     for (let i = 0; i < pool.length; i++) {
       const index = first + ((((i - first) % pool.length) + pool.length) % pool.length)
@@ -523,7 +540,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
 
       const distance = camera.position.z - z
       // Lanterns fade out as the view passes them, and while one is read, those in front of it.
-      const passing = MathUtils.smoothstep(distance, 5.6, 7.4)
+      const passing = MathUtils.smoothstep(distance, GONE, 7.4)
       const hidden = focused !== null && index !== focused && index <= focused + 1 ? 0 : 1
       lantern.fade += (hidden - lantern.fade) * ease(6)
       const opacity = index === focused ? lantern.fade : lantern.fade * passing
@@ -631,7 +648,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
 
   function lost(event: Event) {
     event.preventDefault()
-    onLost()
+    dropped = { blamed: temple !== null && performance.now() - templeSince < BLAME_MS }
   }
 
   const watcher = new ResizeObserver(resize)

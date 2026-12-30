@@ -193,8 +193,8 @@ export const api = {
   /** Deletes any household's message, for someone who has the creation code. */
   takeDownMessage: (messageId: number, code: string) => request<void>('POST', `/messages/${messageId}/takedown`, { code }),
   /** Adds one to the count along with the words about it. */
-  addMessage: (personId: number, goalId: string, text: string, showName: boolean) =>
-    request<Household>('POST', `/people/${personId}/messages/${encodeURIComponent(goalId)}`, { text, showName }),
+  addMessage: (personId: number, goalId: string, text: string, showName: boolean, key: string) =>
+    request<Household>('POST', `/people/${personId}/messages/${encodeURIComponent(goalId)}`, { text, showName, key }),
   removeMessage: (personId: number, messageId: number) =>
     request<Household>('DELETE', `/people/${personId}/messages/${messageId}`),
   addMember: (firstName: string, lastName: string, pin: string) =>

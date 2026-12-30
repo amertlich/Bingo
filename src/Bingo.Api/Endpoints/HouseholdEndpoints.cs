@@ -7,7 +7,7 @@ namespace Bingo.Api.Endpoints;
 
 /// <summary>Item is for checklists, Done for checks and checklist items, Delta for counters.</summary>
 public sealed record ProgressRequest(string? Item, bool? Done, int? Delta);
-public sealed record MessageRequest(string? Text, bool ShowName);
+public sealed record MessageRequest(string? Text, bool ShowName, string? Key = null);
 public sealed record AddMemberRequest(string? FirstName, string? LastName, string? Pin);
 
 public static class HouseholdEndpoints
@@ -46,7 +46,8 @@ public static class HouseholdEndpoints
         });
 
         // Adds one to a counter together with a few words about it. The two are saved as one, so
-        // there is never a message without its act or a second act from trying again.
+        // there is never a message without its act. A message sent again with the same key, because the
+        // answer to the first never arrived, is not added twice.
         group.MapPost("/people/{personId:int}/messages/{goalId}", async (
             int personId, string goalId, MessageRequest request,
             HttpContext http, BingoDb db, GoalCatalog catalog, CardService cards, TimeProvider clock, CancellationToken ct) =>
@@ -58,15 +59,21 @@ public static class HouseholdEndpoints
             var text = Tidy(request.Text);
             if (text.Length == 0) return Bad("Write a few words about what was done.");
             if (text.Length > GoalMessage.MaxLength) return Bad($"A message can be up to {GoalMessage.MaxLength} characters.");
+            if (request.Key is { Length: 0 or > GoalMessage.MaxKeyLength }) return Bad("That message could not be read. Refresh the page and try again.");
+
+            // Only one of these runs at a time, so two copies sent together cannot both get past the check.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            if (request.Key is not null && await db.Messages.AnyAsync(m => m.PersonId == personId && m.SendKey == request.Key, ct))
+                return Results.Ok(await cards.GetHouseholdAsync(user.HouseholdId, ct));
             if (await db.Messages.CountAsync(m => m.PersonId == personId && m.GoalId == goalId, ct) >= MaxMessages)
                 return Bad($"One person can write up to {MaxMessages} messages. You can still add acts without one.");
 
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var refusal = await WriteAsync(db, catalog, clock, goal, new ProgressRequest(null, null, 1), "Progress", "PersonId", personId, ct);
             if (refusal is not null) return refusal;
             db.Messages.Add(new GoalMessage
             {
                 PersonId = personId, GoalId = goalId, Text = text, ShowName = request.ShowName, CreatedUtc = clock.GetUtcNow().UtcDateTime,
+                SendKey = request.Key,
             });
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);

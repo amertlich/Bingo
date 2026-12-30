@@ -13,6 +13,8 @@ import { savedTemple, saveTemple } from '../lanterns/templeChoice'
 const RAPID = 400
 /** This many quick taps on one message offer to take it down. Nothing on the page says so. */
 const SECRET_TAPS = 7
+/** A sky dropped by the browser twice within this many milliseconds will not hold, so the list is shown. */
+const DROPPED_AGAIN = 30000
 
 /** A night sky of lanterns, each carrying what someone wrote about an act of service. */
 export default function LanternsPage() {
@@ -45,11 +47,24 @@ export default function LanternsPage() {
   // Without a code set there is nothing to ask for, so the taps do nothing.
   const secret = useCallback((message: PublicMessage) => { if (card.canCreateHouseholds) setRemoving(message) }, [card.canCreateHouseholds])
   const listTaps = useRef({ id: -1, count: 0, at: 0 })
-  const skyFailed = useCallback(() => setNoSky(true), [])
   const templeSettled = useCallback((show: boolean) => {
     setTemple(show)
     saveTemple(show, false)
   }, [])
+
+  // A sky that never drew never will, but one that was dropped can be tried again from the list.
+  const drops = useRef(0)
+  const [drop, setDrop] = useState(0)
+  const skyFailed = useCallback(() => (drops.current ? setAsList(true) : setNoSky(true)), [])
+  const skyDropped = useCallback((at: number, blamed: boolean) => {
+    const now = performance.now()
+    const again = drops.current > 0 && now - drops.current < DROPPED_AGAIN
+    drops.current = now
+    setStart(at)
+    setDrop(now)
+    if (blamed) templeSettled(false)
+    else if (again) setAsList(true)
+  }, [templeSettled])
 
   function toggleTemple() {
     setTemple(!temple)
@@ -95,8 +110,8 @@ export default function LanternsPage() {
         </div>
 
         {some && !list && (
-          // Taking one down makes a new sky, opened at the same spot.
-          <Sky key={messages.length} title={goal.title} messages={messages} showNames={showNames} start={start} temple={temple} onTemple={templeSettled} paused={removing !== null} onSecret={secret} onFail={skyFailed} />
+          // Taking one down makes a new sky, opened at the same spot, and so does the browser dropping it.
+          <Sky key={`${messages.length} ${drop}`} title={goal.title} messages={messages} showNames={showNames} start={start} temple={temple} onTemple={templeSettled} paused={removing !== null} onSecret={secret} onFail={skyFailed} onDropped={skyDropped} />
         )}
 
         {some && list && (
@@ -146,10 +161,13 @@ interface SkyProps {
   paused: boolean
   /** Seven quick taps on one lantern. */
   onSecret: (message: PublicMessage) => void
+  /** This browser could not draw it at all. */
   onFail: () => void
+  /** The browser stopped drawing it, at this lantern, and perhaps because of the temple. */
+  onDropped: (at: number, blamed: boolean) => void
 }
 
-function Sky({ title, messages, showNames, start, temple, onTemple, paused, onSecret, onFail }: SkyProps) {
+function Sky({ title, messages, showNames, start, temple, onTemple, paused, onSecret, onFail, onDropped }: SkyProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<LanternScene | null>(null)
   const [reading, setReading] = useState<number | null>(null)
@@ -206,7 +224,7 @@ function Sky({ title, messages, showNames, start, temple, onTemple, paused, onSe
         still: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         onPick: (index, at) => latest.current.tap(index, at),
         onStep: (by) => latest.current.step(by),
-        onLost: onFail,
+        onLost: onDropped,
         temple: templeAtFirst,
         onTemple,
       })
@@ -218,7 +236,7 @@ function Sky({ title, messages, showNames, start, temple, onTemple, paused, onSe
       scene.current?.dispose()
       scene.current = null
     }
-  }, [messages, showNames, start, onFail, templeAtFirst, onTemple])
+  }, [messages, showNames, start, onFail, onDropped, templeAtFirst, onTemple])
 
   useEffect(() => {
     if (temple !== null) scene.current?.setTemple(temple)

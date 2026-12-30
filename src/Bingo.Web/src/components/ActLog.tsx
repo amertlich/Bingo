@@ -8,6 +8,9 @@ import { shortName } from '../text'
 /** The server holds messages to the same length. */
 const MAX_LENGTH = 200
 
+/** Marks one message, so the server can tell trying it again from writing another. */
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+
 interface Props {
   goal: Goal
   member: Member
@@ -23,6 +26,7 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
   const { addMessage, removeMessage } = useApp()
   const [text, setText] = useState('')
   const [showName, setShowName] = useState(false)
+  const [key, setKey] = useState(newKey)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const hintId = useId()
@@ -32,14 +36,14 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
   // Every message is about something counted, so the count stops at the number of messages.
   const held = count > 0 && count <= messages.length
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, unanswered: string) {
     setBusy(true)
     setError(null)
     try {
       await action()
     } catch (e) {
       // Without an answer from the server, the browser's own wording says nothing useful.
-      setError(e instanceof ApiError ? e.message : "That didn't save. Check your connection and try again.")
+      setError(e instanceof ApiError ? e.message : unanswered)
     } finally {
       setBusy(false)
     }
@@ -53,11 +57,12 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
       return
     }
     void run(async () => {
-      await addMessage(member.id, goal.id, words, showName)
+      await addMessage(member.id, goal.id, words, showName, key)
       setText('')
+      setKey(newKey())
       // Showing a name is a choice made for each message, never carried over from the last.
       setShowName(false)
-    })
+    }, "There was no answer, so this may not have saved. Check your connection and try again. It won't be counted twice.")
   }
 
   return (
@@ -81,7 +86,7 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
             aria-describedby={hintId}
             value={text}
             disabled={busy}
-            onChange={(e) => { setText(e.target.value); setError(null) }}
+            onChange={(e) => { setText(e.target.value); setKey(newKey()); setError(null) }}
           />
         </label>
         <p id={hintId} className="muted small">
@@ -90,7 +95,7 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
           {text.length >= MAX_LENGTH - 40 && ` ${MAX_LENGTH - text.length} characters left.`}
         </p>
         <label className="name-choice">
-          <input type="checkbox" checked={showName} disabled={busy} onChange={(e) => setShowName(e.target.checked)} />
+          <input type="checkbox" checked={showName} disabled={busy} onChange={(e) => { setShowName(e.target.checked); setKey(newKey()) }} />
           <span>
             Include the name {shortName(member.firstName, member.lastName)}
             <span className="muted small">Only people who are signed in will see it. Otherwise the message is anonymous to everyone outside your household.</span>
@@ -112,7 +117,7 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
                   {message.text}
                   <span className="muted small">{message.showName ? shortName(member.firstName, member.lastName) : 'Anonymous'}</span>
                 </span>
-                <button type="button" className="top-link top-link-accent" aria-label={`Remove message: ${message.text}`} disabled={busy} onClick={() => void run(() => removeMessage(member.id, message.id))}>Remove</button>
+                <button type="button" className="top-link top-link-accent" aria-label={`Remove message: ${message.text}`} disabled={busy} onClick={() => void run(() => removeMessage(member.id, message.id), "That didn't save. Check your connection and try again.")}>Remove</button>
               </li>
             ))}
           </ul>

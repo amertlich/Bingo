@@ -102,6 +102,9 @@ bottom of `src/Bingo.Web/src/lanterns/designs.ts`; take one off that list to sto
 The Logan Utah Temple on the hill behind them is a 3D model built in `temple.ts`, in the same folder,
 with its stonework generated there too. It turns as people move through the lanterns.
 
+The sky holds the newest 1,000 messages, but only 26 lanterns are ever drawn. They are reused as people
+float along, so more messages do not make it slower.
+
 The temple takes the most work to draw, so each device is timed the first time it opens the lanterns:
 first without the temple, then with it. If it makes the lanterns stutter it fades out again. The answer
 is remembered for 30 days, and the "Hide temple" and "Show temple" button overrides it for good on that

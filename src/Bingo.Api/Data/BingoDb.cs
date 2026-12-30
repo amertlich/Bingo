@@ -93,6 +93,7 @@ public class HouseholdProgress : IProgressFact
 public class GoalMessage
 {
     public const int MaxLength = 200;
+    public const int MaxKeyLength = 40;
 
     public int Id { get; set; }
     public int PersonId { get; set; }
@@ -101,6 +102,8 @@ public class GoalMessage
     public required string Text { get; set; }
     public bool ShowName { get; set; }
     public DateTime CreatedUtc { get; set; }
+    /// <summary>Made up by the page for each message it sends, so sending one again is not a second message.</summary>
+    public string? SendKey { get; set; }
 }
 
 public class BingoDb(DbContextOptions<BingoDb> options) : DbContext(options)
@@ -140,7 +143,9 @@ public class BingoDb(DbContextOptions<BingoDb> options) : DbContext(options)
             e.ToTable("Messages");
             e.Property(m => m.GoalId).HasMaxLength(40);
             e.Property(m => m.Text).HasMaxLength(GoalMessage.MaxLength);
+            e.Property(m => m.SendKey).HasMaxLength(GoalMessage.MaxKeyLength);
             e.HasIndex(m => m.GoalId);
+            e.HasIndex(m => new { m.PersonId, m.SendKey }).IsUnique();
             e.HasOne(m => m.Person).WithMany(p => p.Messages).HasForeignKey(m => m.PersonId).OnDelete(DeleteBehavior.Cascade);
         });
 

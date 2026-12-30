@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useApp } from './appState'
+import LoadGuard from './components/LoadGuard'
 import SiteHeader from './components/SiteHeader'
 import CardPage from './pages/CardPage'
 import HomePage from './pages/HomePage'
@@ -26,7 +27,7 @@ export default function App() {
         {/* A household PIN has no card of its own, so it only ever sees the household card. */}
         <Route path="/card" element={session?.kind === 'person' ? <CardPage /> : <Navigate to={session ? '/household' : '/signin'} replace />} />
         <Route path="/household" element={session ? <HouseholdPage /> : <Navigate to="/signin" replace />} />
-        <Route path="/lanterns/:goalId" element={<Suspense fallback={<div className="lanterns" />}><LanternsPage /></Suspense>} />
+        <Route path="/lanterns/:goalId" element={<LoadGuard><Suspense fallback={<div className="lanterns" />}><LanternsPage /></Suspense></LoadGuard>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

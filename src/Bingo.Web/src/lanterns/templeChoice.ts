@@ -40,6 +40,10 @@ const FAST_ENOUGH = 25
 /** Past that, the temple is to blame only if frames got this many times longer when it came. */
 const BLAME = 1.3
 
+/** A gap this long, in milliseconds, is a page that was in the background. Several in a row are not. */
+const GAP_MS = 1000
+const HOPELESS_FRAMES = 3
+
 const SETTLE_FRAMES = 25
 const WINDOW_FRAMES = 45
 /** On a very slow device that many frames would take ages, so a window also ends after this long. */
@@ -67,10 +71,11 @@ export function createTrial() {
   let good = 0
   let frames: number[] = []
   let spent = 0
+  let gaps = 0
 
   return (ms: number): 'show' | 'keep' | 'hide' | null => {
-    // A gap this long is a page that was in the background, not a frame.
-    if (ms > 1000) return null
+    gaps = ms > GAP_MS ? gaps + 1 : 0
+    if (gaps > 0) return gaps >= HOPELESS_FRAMES ? 'hide' : null
     if (settling > 0) {
       // The first frames are spent drawing words and preparing the graphics card.
       settling -= 1

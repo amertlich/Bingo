@@ -202,8 +202,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           kind && ((current) => withChange(current, who, goalId, kind, change)),
         )
       },
-      addMessage: (personId, goalId, text, showName) => guard(() => api.addMessage(personId, goalId, text, showName)),
-      removeMessage: (personId, messageId) => guard(() => api.removeMessage(personId, messageId)),
+      addMessage: (personId, goalId, text, showName, key) => guard(() => api.addMessage(personId, goalId, text, showName, key)),
+      // Someone else may have removed it, or taken it down, since this page was loaded. It is gone either way.
+      removeMessage: (personId, messageId) => guard(() => api.removeMessage(personId, messageId).catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) return api.household()
+        throw e
+      })),
       addMember: (firstName, lastName, pin) => guard(() => api.addMember(firstName, lastName, pin)),
       clearError: () => setError(null),
     }

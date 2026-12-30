@@ -326,6 +326,27 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Sending_a_message_again_does_not_count_it_twice()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+        Task<HttpResponseMessage> Send(string key) =>
+            client.PostAsJsonAsync($"/api/people/{marta}/messages/acts", new { text = "Raked leaves", showName = false, key });
+
+        foreach (var answer in await Task.WhenAll(Send("first"), Send("first"), Send("first"))) answer.EnsureSuccessStatusCode();
+        var member = (await BingoApp.ReadHouseholdAsync(await Send("first"))).Members.Single(m => m.Id == marta);
+        Assert.Single(member.Messages);
+        Assert.Equal(1, member.Progress["acts"].Count);
+
+        // The same words with a key of their own are another act.
+        member = (await BingoApp.ReadHouseholdAsync(await Send("second"))).Members.Single(m => m.Id == marta);
+        Assert.Equal(2, member.Messages.Length);
+        Assert.Equal(2, member.Progress["acts"].Count);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(new string('x', 41))).StatusCode);
+    }
+
+    [Fact]
     public async Task Removing_a_message_keeps_the_act_and_a_count_never_drops_below_its_messages()
     {
         var client = await _app.SignedInAsAsync("Marta", "0385");
