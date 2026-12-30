@@ -37,6 +37,17 @@ public class GoalCatalogTests
             new GoalCatalog(new CardDefinition(2027, GridWith("event", "after"), [dated, Replacement])));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void A_checklist_cannot_need_fewer_than_one_item_or_more_than_it_has(int completeAt)
+    {
+        var list = new GoalDefinition("list", "", "", "", GoalKind.Checklist, ["a", "b"], CompleteAt: completeAt);
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new GoalCatalog(new CardDefinition(2027, GridWith("list"), [list])));
+        Assert.Contains("completeAt", error.Message);
+    }
+
     [Fact]
     public void A_goal_with_no_dates_is_always_open()
     {

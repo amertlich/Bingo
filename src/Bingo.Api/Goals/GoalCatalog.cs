@@ -35,10 +35,15 @@ public sealed record GoalDefinition(
     DateOnly? Opens = null,
     DateOnly? Closes = null,
     string? ReplacedBy = null,
-    string? Total = null)
+    string? Total = null,
+    int? CompleteAt = null)
 {
-    /// <summary>A checklist is finished by every item unless it says "any".</summary>
-    public bool AnyItemCompletes => string.Equals(CompleteWhen, "any", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// How many items finish a checklist: the number it names, one if it says "any", otherwise
+    /// every item. Items ticked past that number still count toward totals.
+    /// </summary>
+    public int ItemsNeeded => CompleteAt
+        ?? (string.Equals(CompleteWhen, "any", StringComparison.OrdinalIgnoreCase) ? 1 : Items?.Length ?? 0);
 
     /// <summary>
     /// A household goal is something a family does together, such as a family home evening.
@@ -84,6 +89,8 @@ public sealed class GoalCatalog
                 throw new InvalidOperationException($"goals.json: \"{FreeSpace}\" is reserved for the free space.");
             if (goal.Kind == GoalKind.Checklist && goal.Items is not { Length: > 0 })
                 throw new InvalidOperationException($"goals.json: checklist goal \"{goal.Id}\" needs items.");
+            if (goal.CompleteAt is { } needed && (goal.Kind != GoalKind.Checklist || needed < 1 || needed > goal.Items!.Length))
+                throw new InvalidOperationException($"goals.json: goal \"{goal.Id}\" has a completeAt that is not a number of its checklist items.");
             if (goal.Opens > goal.Closes)
                 throw new InvalidOperationException($"goals.json: goal \"{goal.Id}\" closes before it opens.");
             if (!_byId.TryAdd(goal.Id, goal))

@@ -136,6 +136,11 @@ public class ApiTests : IAsyncLifetime
 
         var unknownItem = await client.PutAsJsonAsync($"/api/people/{marta}/progress/bom", new { item = "Not a book", done = true });
         Assert.Equal(HttpStatusCode.BadRequest, unknownItem.StatusCode);
+
+        // Two books of the Book of Mormon finish its space.
+        household = await BingoApp.ReadHouseholdAsync(
+            await client.PutAsJsonAsync($"/api/people/{marta}/progress/bom", new { item = "Alma", done = true }));
+        Assert.True(household.Members.Single(m => m.Id == marta).Progress["bom"].Done);
     }
 
     [Fact]
