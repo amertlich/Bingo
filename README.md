@@ -82,6 +82,7 @@ npm run print-card
 The illustrations are in `src/Bingo.Web/print-card/art.mjs`, by goal id. A new goal on the grid needs one
 there, and the command stops and names any that are missing. The layout and wording are in `build.mjs`, in the same folder.
 A goal with an `opens` date always prints "Opens Feb 25", and a goal's `replacedBy` is not printed.
+A space that is not decided yet (`null`) prints as "Set your own goal", with lines to write one on.
 
 ## The link preview
 

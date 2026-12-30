@@ -384,12 +384,16 @@ export const art = {
   ),
 }
 
-/** A space with no goal yet: the sun not quite out from behind a cloud. */
-export const comingSoon = stack(
-  { wash: O(68, 32, 15, c.gold), ink: rays(68, 32, 19, 26, -170, 20, 10) + L('M53 33a15 15 0 1 1 29 5') },
+/** A space with no goal yet: a blank note, with lines big enough to write a goal on, and a pencil. */
+export const ownGoal = stack(
+  ground(79, 52),
   {
-    wash: P('M28 62a11 11 0 0 1 3 -21a15 15 0 0 1 27 -5a13 13 0 0 1 22 7a10 10 0 0 1 4 19z', c.sky),
-    ink: L('M28 62a11 11 0 0 1 3 -21a15 15 0 0 1 27 -5a13 13 0 0 1 22 7a10 10 0 0 1 4 19z'),
+    wash: R(10, 10, 88, 68, c.paper, 2.5) + R(10, 10, 88, 9, c.gold, 2.5),
+    ink: LR(10, 10, 88, 68, 2.5) + L('M10 19H98') + L('M17 36H91M17 52H91M17 68H91', 'stroke-width=".7" opacity=".7"'),
+  },
+  {
+    wash: `<g transform="rotate(14 107 44)">${R(103, 14, 8, 48, c.deep)}${R(103, 8, 8, 6, c.rose, 2)}${P('M103 62h8l-4 11z', c.cream)}</g>`,
+    ink: `<g transform="rotate(14 107 44)">${L('M103 62V10q0 -2 2 -2h4q2 0 2 2V62l-4 11zM103 62h8M103 14h8M107 14V62')}${L('M105.8 70h2.4l-1.2 3z', 'fill="#5b4a3e"')}</g>`,
   },
 )
 

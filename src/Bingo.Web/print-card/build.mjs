@@ -10,7 +10,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { art, comingSoon, mountains, pine, sprig, sunrise } from './art.mjs'
+import { art, ownGoal, mountains, pine, sprig, sunrise } from './art.mjs'
 
 const require = createRequire(import.meta.url)
 let chromium
@@ -51,9 +51,9 @@ const cells = card.grid.map((id, index) => {
   const goal = goals.get(id)
   const words = goal
     ? `<div class="label">${escape(goal.label)}</div>${goal.opens ? `<div class="opens">Opens ${shortDate(goal.opens)}</div>` : ''}`
-    : '<div class="label soon">Coming soon</div>'
+    : '<div class="label">Set your own goal</div>'
   return `<div class="cell"><i class="tint" style="background:${tint(index)}"></i>
-    <svg class="picture" viewBox="0 0 120 84">${layers(goal ? art[id] : comingSoon)}</svg>
+    <svg class="picture" viewBox="0 0 120 84">${layers(goal ? art[id] : ownGoal)}</svg>
     <div class="words">${words}</div></div>`
 })
 
@@ -92,7 +92,6 @@ svg { overflow: visible; }
 .words { position: absolute; left: 13px; right: 13px; bottom: 5px; height: 49px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .label { font-weight: 600; font-size: 14px; line-height: 16px; text-wrap: balance; }
 .opens { font-size: 11.5px; line-height: 15px; }
-.soon { font-weight: 400; }
 .fill { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 8px; overflow: hidden; }
 .theme { position: absolute; left: 4px; right: 4px; top: 13px; text-align: center; font-family: 'Card Script'; font-size: 24px; line-height: 25px; text-wrap: balance; }
 .landscape { position: absolute; left: 22px; bottom: 22px; width: 772px; height: 104px; }
