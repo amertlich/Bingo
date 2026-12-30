@@ -485,13 +485,6 @@ button:disabled {
 }
 
 .stats-head {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 15px;
-}
-
-.stats-head h2 {
   font-size: clamp(30px, 4.4vw, 48px);
 }
 

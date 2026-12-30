@@ -87,13 +87,7 @@ export default function HomePage() {
 
         {stats && (
           <section className="stats">
-            <div className="stats-head">
-              <h2>How the ward is doing</h2>
-              <p className="muted">
-                Totals only. No names, no individual cards. Finished spaces count once per household; scripture,
-                service and temple counts are per person.
-              </p>
-            </div>
+            <h2 className="stats-head">How the ward is doing</h2>
 
             <div className="tiles">
               <Tile value={stats.householdsTakingPart} label="Households taking part" detail={`of ${stats.totalHouseholds} in the ward`} />
