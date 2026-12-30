@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Goal, Household, Member } from '../api'
 import { useApp } from '../appState'
+import ActLog from '../components/ActLog'
 import BingoGrid from '../components/BingoGrid'
 import { Checklist, ClosedNote, Counter } from '../components/goalParts'
 import { CheckIcon } from '../components/icons'
@@ -154,6 +155,27 @@ function HouseholdControls({ goal, household, startWith, onChange }: ControlsPro
           ))}
         </div>
         <Checklist items={items} ticked={who.progress[goal.id].items} onToggle={(item, done) => onChange(who.id, { item, done })} />
+      </>
+    )
+  }
+
+  // Each act can carry a message, so one person's are logged at a time.
+  if (goal.messages) {
+    const who = members.find((m) => m.id === whoId) ?? members[0]
+    if (!who) return null
+    return (
+      <>
+        <div className="tabs" role="group" aria-label="Who did it">
+          {members.map((member) => (
+            <button key={member.id} type="button" className={`tab${member.id === who.id ? ' is-on' : ''}`} aria-pressed={member.id === who.id} onClick={() => setWhoId(member.id)}>
+              <span>{member.firstName}</span>
+              <span className="tab-count">{member.progress[goal.id].count}</span>
+            </button>
+          ))}
+        </div>
+        {/* Keyed by person, so words typed for one are never saved for another. */}
+        <ActLog key={who.id} goal={goal} member={who} caption={`logged for ${who.firstName}`} onChange={(body) => onChange(who.id, body)} />
+        <p className="muted small">Household total: <strong>{members.reduce((sum, m) => sum + m.progress[goal.id].count, 0)}</strong></p>
       </>
     )
   }

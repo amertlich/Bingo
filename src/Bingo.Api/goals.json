@@ -53,9 +53,10 @@
       "id": "acts",
       "label": "1000 acts of service",
       "title": "1000 acts of service",
-      "description": "A goal the whole ward shares. Add each act of service and it counts toward the ward total.",
+      "description": "A goal the whole ward shares. Add each act of service and it counts toward the ward total. Say what you did, if you like, and your message floats on a lantern for the ward to read.",
       "kind": "counter",
-      "wardTarget": 1000
+      "wardTarget": 1000,
+      "messages": true
     },
     {
       "id": "fhe",

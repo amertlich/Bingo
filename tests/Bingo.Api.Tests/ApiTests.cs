@@ -272,6 +272,109 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_message_adds_an_act_and_shows_a_name_only_when_asked()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+
+        await client.PostAsJsonAsync($"/api/people/{marta}/messages/acts", new { text = "  Shoveled\na   walk ", showName = false });
+        var household = await BingoApp.ReadHouseholdAsync(
+            await client.PostAsJsonAsync($"/api/people/{marta}/messages/acts", new { text = "Took dinner over", showName = true }));
+
+        var member = household.Members.Single(m => m.Id == marta);
+        Assert.Equal(2, member.Progress["acts"].Count);
+        Assert.Equal(["Took dinner over", "Shoveled a walk"], member.Messages.Select(m => m.Text));
+
+        // Someone signed in, in any household, sees the name that was offered and never a full name.
+        var grace = await _app.SignedInAsAsync("Grace", "0590");
+        var forGrace = await grace.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages");
+        Assert.True(forGrace!.ShowsNames);
+        Assert.Equal([("Took dinner over", "Marta J."), ("Shoveled a walk", null)], forGrace.Messages.Select(m => (m.Text, m.Name)));
+        Assert.DoesNotContain("Jensen", await grace.GetStringAsync("/api/goals/acts/messages"));
+
+        // Anyone else gets the words alone.
+        var anyone = _app.CreateClient();
+        var forAnyone = await anyone.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages");
+        Assert.False(forAnyone!.ShowsNames);
+        Assert.Equal([("Took dinner over", null), ("Shoveled a walk", (string?)null)], forAnyone.Messages.Select(m => (m.Text, m.Name)));
+        Assert.DoesNotContain("Marta", await anyone.GetStringAsync("/api/goals/acts/messages"));
+        var stats = await anyone.GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
+        Assert.Equal(2, stats!.Goals["acts"].Total);
+    }
+
+    [Fact]
+    public async Task A_refused_message_adds_nothing()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+        var grace = await _app.PersonIdAsync("Grace");
+        Task<HttpResponseMessage> Send(int person, string goal, string? text) =>
+            client.PostAsJsonAsync($"/api/people/{person}/messages/{goal}", new { text, showName = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(marta, "acts", " \n ")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(marta, "acts", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(marta, "acts", new string('a', 201))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(marta, "temple", "Hello")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(grace, "acts", "Hello")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await _app.CreateClient().PostAsJsonAsync($"/api/people/{marta}/messages/acts", new { text = "Hello" })).StatusCode);
+
+        var household = await BingoApp.ReadHouseholdAsync(await client.GetAsync("/api/household"));
+        Assert.Equal(0, household.Members.Single(m => m.Id == marta).Progress["acts"].Count);
+        Assert.Empty((await client.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages"))!.Messages);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/goals/temple/messages")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sending_a_message_again_does_not_count_it_twice()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+        Task<HttpResponseMessage> Send(string key) =>
+            client.PostAsJsonAsync($"/api/people/{marta}/messages/acts", new { text = "Raked leaves", showName = false, key });
+
+        foreach (var answer in await Task.WhenAll(Send("first"), Send("first"), Send("first"))) answer.EnsureSuccessStatusCode();
+        var member = (await BingoApp.ReadHouseholdAsync(await Send("first"))).Members.Single(m => m.Id == marta);
+        Assert.Single(member.Messages);
+        Assert.Equal(1, member.Progress["acts"].Count);
+
+        // The same words with a key of their own are another act.
+        member = (await BingoApp.ReadHouseholdAsync(await Send("second"))).Members.Single(m => m.Id == marta);
+        Assert.Equal(2, member.Messages.Length);
+        Assert.Equal(2, member.Progress["acts"].Count);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(new string('x', 41))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Removing_a_message_keeps_the_act_and_a_count_never_drops_below_its_messages()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+        await client.PutAsJsonAsync($"/api/people/{marta}/progress/acts", new { delta = 1 });
+        await client.PostAsJsonAsync($"/api/people/{marta}/messages/acts", new { text = "Raked leaves", showName = false });
+
+        var household = await BingoApp.ReadHouseholdAsync(
+            await client.PutAsJsonAsync($"/api/people/{marta}/progress/acts", new { delta = -5 }));
+        var member = household.Members.Single(m => m.Id == marta);
+        Assert.Equal(1, member.Progress["acts"].Count);
+        var path = $"/api/people/{marta}/messages/{member.Messages.Single().Id}";
+
+        var grace = await _app.SignedInAsAsync("Grace", "0590");
+        Assert.Equal(HttpStatusCode.NotFound, (await grace.DeleteAsync(path)).StatusCode);
+
+        household = await BingoApp.ReadHouseholdAsync(await client.DeleteAsync(path));
+        member = household.Members.Single(m => m.Id == marta);
+        Assert.Empty(member.Messages);
+        Assert.Equal(1, member.Progress["acts"].Count);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(path)).StatusCode);
+
+        household = await BingoApp.ReadHouseholdAsync(
+            await client.PutAsJsonAsync($"/api/people/{marta}/progress/acts", new { delta = -1 }));
+        Assert.Equal(0, household.Members.Single(m => m.Id == marta).Progress["acts"].Count);
+    }
+
+    [Fact]
     public async Task Changing_a_pin_needs_the_current_one()
     {
         var client = await _app.SignedInAsAsync("Marta", "0385");

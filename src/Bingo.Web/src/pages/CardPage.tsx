@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Goal, Member } from '../api'
 import { useApp } from '../appState'
+import ActLog from '../components/ActLog'
 import BingoGrid from '../components/BingoGrid'
 import { Checklist, ClosedNote, Counter, DoneStamp } from '../components/goalParts'
 import { CheckIcon } from '../components/icons'
@@ -81,6 +82,15 @@ function GoalControls({ goal, member, onChange }: { goal: Goal; member: Member; 
       <>
         <p className="sheet-progress">{progress.count} of {items.length} finished</p>
         <Checklist items={items} ticked={progress.items} onToggle={(item, done) => onChange({ item, done })} />
+        {progress.done && <DoneStamp text="This space is done" />}
+      </>
+    )
+  }
+
+  if (goal.messages) {
+    return (
+      <>
+        <ActLog goal={goal} member={member} caption="logged on your card" onChange={onChange} />
         {progress.done && <DoneStamp text="This space is done" />}
       </>
     )

@@ -21,3 +21,12 @@ export function CloseIcon() {
     </svg>
   )
 }
+
+export function LanternIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 16.5L4 7.5C4 4.5 6.5 2.5 10 2.5s6 2 6 5l-2 9z" />
+      <path d="M10 13.8c-1.3 0-2-.9-2-1.9 0-1.2 1.2-1.7 2-3.1.8 1.4 2 1.9 2 3.1 0 1-.7 1.9-2 1.9z" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}

@@ -36,7 +36,8 @@ public sealed record GoalDefinition(
     DateOnly? Closes = null,
     string? ReplacedBy = null,
     string? Total = null,
-    int? CompleteAt = null)
+    int? CompleteAt = null,
+    bool Messages = false)
 {
     /// <summary>
     /// How many items finish a checklist: the number it names, one if it says "any", otherwise
@@ -91,6 +92,8 @@ public sealed class GoalCatalog
                 throw new InvalidOperationException($"goals.json: checklist goal \"{goal.Id}\" needs items.");
             if (goal.CompleteAt is { } needed && (goal.Kind != GoalKind.Checklist || needed < 1 || needed > goal.Items!.Length))
                 throw new InvalidOperationException($"goals.json: goal \"{goal.Id}\" has a completeAt that is not a number of its checklist items.");
+            if (goal.Messages && (goal.Kind != GoalKind.Counter || goal.ForHousehold))
+                throw new InvalidOperationException($"goals.json: goal \"{goal.Id}\" has messages, which only a counter tracked for each person can have.");
             if (goal.Opens > goal.Closes)
                 throw new InvalidOperationException($"goals.json: goal \"{goal.Id}\" closes before it opens.");
             if (!_byId.TryAdd(goal.Id, goal))
