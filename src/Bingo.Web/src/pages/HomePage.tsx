@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import type { Goal, WardStats } from '../api'
 import { useApp } from '../appState'
@@ -10,6 +10,7 @@ import { longDate } from '../text'
 
 export default function HomePage() {
   const { card, session } = useApp()
+  const navigate = useNavigate()
   const [stats, setStats] = useState<WardStats | null>(null)
   const [pickedId, setPickedId] = useState(card.goals[0]?.id)
 
@@ -58,12 +59,20 @@ export default function HomePage() {
                 const done = householdsDone(goal)
                 // Sequential tint: more households finished, deeper blue. The number carries the same fact.
                 const share = done / most
+                // Once selected, a space with messages shows a lantern, and a second tap opens them.
+                const selected = goal.id === pickedId
+                const lanterns = selected && hasLanterns(goal)
                 return {
-                  className: goal.id === pickedId ? 'is-selected' : '',
+                  className: selected ? 'is-selected' : '',
                   background: `rgba(30, 108, 147, ${(0.06 + 0.3 * share).toFixed(3)})`,
-                  ariaLabel: `${goal.title}: ${households(done)}`,
-                  footer: stats ? <span className="cell-tally">{done}</span> : null,
-                  onClick: () => setPickedId(goal.id),
+                  ariaLabel: `${goal.title}: ${households(done)}${lanterns ? '. Open the lanterns' : ''}`,
+                  footer: (
+                    <>
+                      {stats && <span className="cell-tally">{done}</span>}
+                      {lanterns && <span className="cell-lantern"><LanternIcon /></span>}
+                    </>
+                  ),
+                  onClick: () => (lanterns ? navigate(`/lanterns/${goal.id}`) : setPickedId(goal.id)),
                 }
               }}
             />
@@ -81,6 +90,9 @@ export default function HomePage() {
                   <span className="big-number">{householdsDone(picked)}</span>
                   <span className="muted">{householdsDone(picked) === 1 ? 'household has' : 'households have'} finished this space</span>
                 </div>
+              )}
+              {hasLanterns(picked) && (
+                <Link className="button button-primary lantern-button" to={`/lanterns/${picked.id}`}><LanternIcon />Read what people did</Link>
               )}
               <Link className="text-link" to={cardLink}>Open my card to mark it</Link>
             </aside>
@@ -145,6 +157,8 @@ export default function HomePage() {
     </div>
   )
 }
+
+const hasLanterns = (goal: Goal) => goal.messages && goal.status !== 'upcoming'
 
 const households = (count: number) => `${count} ${count === 1 ? 'household' : 'households'}`
 

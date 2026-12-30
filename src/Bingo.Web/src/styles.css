@@ -295,6 +295,12 @@ button:disabled {
   color: #0f4a66;
 }
 
+.cell-lantern {
+  display: flex;
+  margin-left: auto;
+  color: #0f4a66;
+}
+
 .chips {
   display: flex;
   align-items: center;
@@ -1221,6 +1227,11 @@ button:disabled {
   margin: 10px 0 -8px;
   color: var(--link);
   font-weight: 700;
+}
+
+.lantern-button {
+  align-self: flex-start;
+  gap: 8px;
 }
 
 /* ---------- The lanterns: a night sky that fills the screen ---------- */

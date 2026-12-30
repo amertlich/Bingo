@@ -81,7 +81,8 @@ The icon a phone shows when the site is saved to the home screen is
 ## Messages on lanterns
 
 When someone adds an act of service they can say what it was, in up to 200 characters. On the home
-page, tapping the 1000 acts of service card opens a night sky of lanterns that carry those messages.
+page, the 1000 acts of service card opens a night sky of lanterns that carry those messages. So does
+tapping that space on the ward card twice, or the button in its details.
 It is drawn with WebGL (three.js, in `src/Bingo.Web/src/lanterns`), and the same messages can be read
 as a list, which is also what a browser without WebGL shows.
 
