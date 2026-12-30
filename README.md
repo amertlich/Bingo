@@ -41,7 +41,7 @@ soon"). A goal has one of three kinds:
 | Kind | What people do | When the space is done |
 | --- | --- | --- |
 | `check` | Mark it done | When marked |
-| `checklist` | Tick items off a list | Every item, or any one item with `"completeWhen": "any"` |
+| `checklist` | Tick items off a list | Every item, any one item with `"completeWhen": "any"`, or a set number with `"completeAt": 2` |
 | `counter` | Add to a running count | After the first one |
 
 A goal can also carry these optional settings:

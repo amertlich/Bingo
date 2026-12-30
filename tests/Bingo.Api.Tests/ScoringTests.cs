@@ -7,6 +7,7 @@ public class ScoringTests
 {
     private static readonly GoalDefinition AllOf = new("bom", "", "", "", GoalKind.Checklist, ["a", "b", "c"], "all");
     private static readonly GoalDefinition AnyOf = new("gospel", "", "", "", GoalKind.Checklist, ["a", "b"], "any");
+    private static readonly GoalDefinition TwoOf = new("bom", "", "", "", GoalKind.Checklist, ["a", "b", "c"], CompleteAt: 2);
     private static readonly GoalDefinition Counter = new("acts", "", "", "", GoalKind.Counter);
 
     private static Progress Row(string goal, string item = "", int count = 1) => new() { GoalId = goal, ItemKey = item, Count = count };
@@ -27,6 +28,16 @@ public class ScoringTests
         var two = Scoring.Evaluate(AnyOf, [Row("gospel", "a"), Row("gospel", "b")]);
         Assert.True(two.Done);
         Assert.Equal(["a", "b"], two.Items);
+    }
+
+    [Fact]
+    public void Checklist_with_a_number_is_done_at_that_many_items_and_still_counts_the_rest()
+    {
+        Assert.False(Scoring.Evaluate(TwoOf, [Row("bom", "a")]).Done);
+        Assert.True(Scoring.Evaluate(TwoOf, [Row("bom", "a"), Row("bom", "c")]).Done);
+        var all = Scoring.Evaluate(TwoOf, [Row("bom", "a"), Row("bom", "b"), Row("bom", "c")]);
+        Assert.True(all.Done);
+        Assert.Equal(3, all.Count);
     }
 
     [Fact]

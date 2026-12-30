@@ -8,6 +8,8 @@ export interface Goal {
   kind: GoalKind
   items: string[] | null
   completeWhen: string | null
+  /** How many checklist items finish the space, when it is neither one nor all of them. */
+  completeAt: number | null
   wardTarget: number | null
   /** "household" for a goal the family does together: one tally for everyone, not one per person. */
   scope: string | null

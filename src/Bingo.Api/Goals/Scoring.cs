@@ -25,7 +25,7 @@ public static class Scoring
             {
                 var ticked = rowsForGoal.Where(r => r.Count > 0).Select(r => r.ItemKey).ToHashSet(StringComparer.Ordinal);
                 var items = goal.Items!.Where(ticked.Contains).ToArray();
-                var done = goal.AnyItemCompletes ? items.Length > 0 : items.Length == goal.Items!.Length;
+                var done = items.Length >= goal.ItemsNeeded;
                 return new GoalProgress(done, items.Length, items);
             }
             case GoalKind.Counter:
