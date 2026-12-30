@@ -54,7 +54,7 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_wrong_pin_is_refused_and_five_in_a_row_lock_the_card()
+    public async Task A_wrong_pin_is_refused_and_repeated_ones_lock_the_card()
     {
         var client = _app.CreateClient();
         var marta = await _app.PersonIdAsync("Marta");
@@ -179,7 +179,7 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Guesses_sent_at_the_same_moment_still_hit_the_lockout()
+    public async Task Attempts_that_arrive_together_are_each_counted_toward_the_lock()
     {
         var client = _app.CreateClient();
         var marta = await _app.PersonIdAsync("Marta");

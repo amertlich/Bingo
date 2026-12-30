@@ -14,8 +14,8 @@ public sealed record ImportResult(int HouseholdsAdded, int PeopleAdded, List<str
 /// Only missing households and people are added, so running it again never resets a PIN
 /// someone has changed or touches progress.
 ///
-/// Hashing a PIN is deliberately slow, and a whole ward is several hundred of them. So the work is
-/// saved every few rows: if the app stops partway, the next run picks up where this one left off.
+/// A whole ward is several hundred rows, so the work is saved every few rows: if the app stops
+/// partway, the next run picks up where this one left off.
 /// </summary>
 public sealed class CsvImporter(BingoDb db, TimeProvider clock)
 {

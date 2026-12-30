@@ -61,8 +61,7 @@ public static class SessionEndpoints
         });
 
         // A person changes their own PIN; a household session changes the household's.
-        // Being signed in is not enough: the current PIN is asked for again, so a device left signed in
-        // cannot be used to take a card over. Changing the PIN signs out every other device.
+        // The current PIN is asked for again, and changing it signs out every other device.
         api.MapPut("/pin", async (ChangePinRequest request, HttpContext http, BingoDb db, PinService pins, CancellationToken ct) =>
         {
             var user = SessionUser.From(http.User)!;
@@ -128,7 +127,7 @@ public static class SessionEndpoints
         http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, user.ToPrincipal(),
             new AuthenticationProperties { IsPersistent = true });
 
-    // The same answer whether the name or the PIN was wrong, so the response gives nothing away.
+    // The same answer whether the name or the PIN was wrong.
     private static IResult WrongPin() =>
         Results.Json(new { error = "wrong_pin", message = "That PIN doesn't match." }, statusCode: StatusCodes.Status401Unauthorized);
 

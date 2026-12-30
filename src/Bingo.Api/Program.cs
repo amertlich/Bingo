@@ -58,8 +58,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     foreach (var converter in GoalCatalog.JsonOptions.Converters) options.SerializerOptions.Converters.Add(converter);
 });
 
-// Slows down anyone walking the name search or guessing PINs across many names.
-// The per-name lockout in PinService is the stronger guard for a single card.
+// Per-address limits on the name search and on signing in.
 var searchesPerMinute = builder.Configuration.GetValue("Bingo:SearchesPerMinute", 600);
 var signInsPerMinute = builder.Configuration.GetValue("Bingo:SignInsPerMinute", 120);
 builder.Services.AddRateLimiter(options =>
@@ -96,8 +95,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // App Service's Linux images can add this middleware themselves (ASPNETCORE_FORWARDEDHEADERS_ENABLED).
-// It must run once only: a second pass would take a caller-supplied X-Forwarded-For entry as the
-// address, and the per-address limits could then be dodged by changing that header.
+// It must run once only, or the caller's address is read wrongly.
 if (!app.Configuration.GetValue("ForwardedHeaders_Enabled", false)) app.UseForwardedHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();

@@ -8,7 +8,7 @@ public sealed record WardListImportSettings(string Directory);
 /// Imports the ward list from the import folder once the app is running.
 ///
 /// It must not run during startup. App Service gives a container a few minutes to start answering,
-/// and hashing a ward's worth of PINs can take longer than that on a small server: the container
+/// and importing a whole ward can take longer than that on a small server: the container
 /// was stopped for being slow, started again, and began the same import from the top. Here the
 /// site comes up first and the list fills in behind it, and a failure is logged, not fatal.
 /// </summary>
