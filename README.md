@@ -157,6 +157,10 @@ search answers a full name only, so it never lists people the visitor did not al
 their card and their household's card; a household PIN opens the household card only. Anyone
 signed in to a household can mark progress for its members and add someone the list missed.
 
+The site shows first names without middle names ("Marta", not "Marta Ann"), though the ward list's full
+names are kept and still work for signing in. Two people in a household who share a first name are
+shown with their middle names, and anyone added on the site is shown as they were typed.
+
 PINs are stored hashed, and repeated wrong PINs lock a name for a while. Changing a PIN asks for
 the current one and signs out every other device that used the old PIN.
 

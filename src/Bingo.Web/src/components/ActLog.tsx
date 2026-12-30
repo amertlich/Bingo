@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import { ApiError } from '../api'
 import type { Goal, Member, ProgressChange } from '../api'
 import { useApp } from '../appState'
-import { shortName } from '../text'
 
 /** The server holds messages to the same length. */
 const MAX_LENGTH = 200
@@ -97,7 +96,7 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
         <label className="name-choice">
           <input type="checkbox" checked={showName} disabled={busy} onChange={(e) => { setShowName(e.target.checked); setKey(newKey()) }} />
           <span>
-            Include the name {shortName(member.firstName, member.lastName)}
+            Include the name {member.signature}
             <span className="muted small">Only people who are signed in will see it. Otherwise the message is anonymous to everyone outside your household.</span>
           </span>
         </label>
@@ -115,7 +114,7 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
               <li key={message.id}>
                 <span>
                   {message.text}
-                  <span className="muted small">{message.showName ? shortName(member.firstName, member.lastName) : 'Anonymous'}</span>
+                  <span className="muted small">{message.showName ? member.signature : 'Anonymous'}</span>
                 </span>
                 <button type="button" className="top-link top-link-accent" aria-label={`Remove message: ${message.text}`} disabled={busy} onClick={() => void run(() => removeMessage(member.id, message.id), "That didn't save. Check your connection and try again.")}>Remove</button>
               </li>

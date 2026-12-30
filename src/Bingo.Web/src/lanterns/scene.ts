@@ -57,7 +57,7 @@ const POOL = 26
 const BLAME_MS = 20000
 /** The space a lantern of any design needs when it is being read. */
 const HEIGHT = 2.75
-const WIDTH = 2.35
+const WIDTH = 2
 const FOV = 50
 /** How the temple is turned at the first lantern: its east front, with the long side running away behind. */
 const TEMPLE_ANGLE = -0.62
@@ -454,7 +454,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   /** Far enough back that the whole lantern fits between the buttons, whatever the screen's shape. */
   const readingDistance = () => {
     const half = Math.tan(MathUtils.degToRad(FOV / 2))
-    return Math.max(HEIGHT / 0.68 / (2 * half), WIDTH / 0.98 / (2 * half * aspect)) + 0.95
+    return Math.max(HEIGHT / 0.68 / (2 * half), WIDTH / 0.86 / (2 * half * aspect)) + 0.95
   }
 
   function resize() {

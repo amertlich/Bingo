@@ -1,5 +1,6 @@
 using Bingo.Api.Auth;
 using Bingo.Api.Data;
+using Bingo.Api.Goals;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,7 @@ public static class SessionEndpoints
                 if (person is null) return WrongPin();
                 check = await pins.CheckPersonAsync(db, person.Id, request.Pin!, ct);
                 user = new SessionUser(SessionUser.PersonKind, person.HouseholdId, person.Id, person.PinVersion);
-                displayName = $"{person.FirstName} {person.LastName}".Trim();
+                displayName = $"{ShownName.First(person.FirstName, person.AddedInApp)} {person.LastName}".Trim();
             }
             else return WrongPin();
 
@@ -196,7 +197,7 @@ public static class SessionEndpoints
         if (user.PersonId is { } personId)
         {
             var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == personId, ct);
-            return person is null ? null : new SessionInfo(user.Kind, person.HouseholdId, person.Id, $"{person.FirstName} {person.LastName}".Trim());
+            return person is null ? null : new SessionInfo(user.Kind, person.HouseholdId, person.Id, $"{ShownName.First(person.FirstName, person.AddedInApp)} {person.LastName}".Trim());
         }
         var household = await db.Households.AsNoTracking().FirstOrDefaultAsync(h => h.Id == user.HouseholdId, ct);
         return household is null ? null : new SessionInfo(user.Kind, household.Id, null, household.Name);

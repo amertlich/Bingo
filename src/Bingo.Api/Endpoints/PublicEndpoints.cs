@@ -68,9 +68,7 @@ public static class PublicEndpoints
             // The whole ward is a few hundred rows, so the matching is done here, where it can
             // ignore accents, punctuation and word order.
             var households = await db.Households.AsNoTracking().Select(h => new { h.Id, h.Name }).ToListAsync(ct);
-            var people = (await db.People.AsNoTracking()
-                    .Select(p => new { p.Id, p.FirstName, p.LastName, p.HouseholdId })
-                    .ToListAsync(ct))
+            var people = (await db.People.AsNoTracking().ToListAsync(ct))
                 .Where(p => NameMatcher.IsPerson(typed, p.FirstName, p.LastName))
                 .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
                 .Take(MaxSearchResults)
@@ -79,8 +77,9 @@ public static class PublicEndpoints
             var householdNames = households.ToDictionary(h => h.Id, h => h.Name);
             var theirHouseholds = people.Select(p => p.HouseholdId).ToHashSet();
 
+            var firstNames = ShownName.FirstNames(people);
             var entries = people
-                .Select(p => new DirectoryEntry("person", p.Id, $"{p.FirstName} {p.LastName}".Trim(), householdNames.GetValueOrDefault(p.HouseholdId)))
+                .Select(p => new DirectoryEntry("person", p.Id, $"{firstNames[p.Id]} {p.LastName}".Trim(), householdNames.GetValueOrDefault(p.HouseholdId)))
                 .Concat(households
                     .Where(h => theirHouseholds.Contains(h.Id) || NameMatcher.IsHousehold(typed, h.Name))
                     .OrderBy(h => h.Name)
