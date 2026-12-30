@@ -6,6 +6,7 @@ import {
 import type { PublicMessage } from '../api'
 import { createDesigns } from './designs'
 import type { Design } from './designs'
+import { createTemple, TEMPLE_AROUND, TEMPLE_GROUND } from './temple'
 
 export interface LanternScene {
   /** Flies to one lantern, or back out among them with null. */
@@ -152,6 +153,9 @@ const skyFragment = /* glsl */ `
     color += vec3(0.20, 0.090, 0.035) * exp(-pow((way.y + 0.17) * 9.0, 2.0));
     float back = -0.17 + 0.060 * ridge(a, 1.7);
     float front = -0.27 + 0.055 * ridge(a * 1.3, 5.2);
+    // The near range rises to a level hilltop for the temple.
+    float hill = smoothstep(0.26, 0.085, abs(a - (${TEMPLE_AROUND.toFixed(3)})));
+    front = mix(front, ${TEMPLE_GROUND.toFixed(3)}, hill);
     color = mix(color, vec3(0.050, 0.085, 0.145), smoothstep(0.003, -0.003, way.y - back));
     color = mix(color, vec3(0.020, 0.038, 0.072), smoothstep(0.003, -0.003, way.y - front));
     gl_FragColor = vec4(color, 1.0);
@@ -342,8 +346,9 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   const sky = new Mesh(skyGeometry, skyMaterial)
   const stars = new Points(starsGeometry, starMaterial)
   sky.renderOrder = -2
-  stars.renderOrder = -1
-  backdrop.add(sky, stars)
+  stars.renderOrder = -1.5
+  const temple = createTemple(80)
+  backdrop.add(sky, stars, temple.group)
   scene.add(backdrop)
 
   const last = messages.length - 1
@@ -579,6 +584,7 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
       canvas.removeEventListener('webglcontextlost', lost)
       for (const lantern of pool) lantern.dispose()
       for (const thing of [...designs.map((d) => d.geometry), plane, skyGeometry, skyMaterial, starsGeometry, starMaterial]) thing.dispose()
+      temple.dispose()
       renderer.dispose()
     },
   }

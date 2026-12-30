@@ -99,6 +99,7 @@ as a list, which is also what a browser without WebGL shows.
 
 There are five lantern designs, each in a few colors, mixed through the sky. They are listed at the
 bottom of `src/Bingo.Web/src/lanterns/designs.ts`; take one off that list to stop using it.
+The Logan Utah Temple on the hill behind them is drawn in `temple.ts`, in the same folder.
 
 ## How progress is stored
 
