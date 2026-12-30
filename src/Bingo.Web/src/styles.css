@@ -459,6 +459,24 @@ button:disabled {
   color: var(--muted);
 }
 
+.ward-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 4px 0;
+}
+
+.ward-card-foot .note {
+  padding: 0 6px;
+}
+
+.print-button {
+  flex: none;
+  gap: 8px;
+  padding: 0 16px;
+}
+
 .selected-space {
   flex: 2 1 300px;
   min-width: 0;
