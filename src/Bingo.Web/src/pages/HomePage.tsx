@@ -4,6 +4,7 @@ import { api } from '../api'
 import type { Goal, WardStats } from '../api'
 import { useApp } from '../appState'
 import BingoGrid from '../components/BingoGrid'
+import SiteHeader, { MAIN_SITE } from '../components/SiteHeader'
 import { longDate } from '../text'
 
 export default function HomePage() {
@@ -32,25 +33,19 @@ export default function HomePage() {
 
   return (
     <div className="home">
-      <header className="home-header">
-        <div className="wordmark">
-          <span className="ball ball-small" aria-hidden="true">B</span>
-          Spring Creek Ward
+      <div className="hero">
+        <SiteHeader />
+        <div className="hero-body">
+          <h1>Ward Bingo {card.year}</h1>
+          <p className="hero-intro">
+            A card for everyone in the ward, and one each household shares. Tap a space to see what it asks, then
+            open your own card to mark what you've done.
+          </p>
+          <Link className="button button-on-photo" to={cardLink}>Open my card</Link>
         </div>
-        <Link className="button button-outline" to={cardLink}>Open my card</Link>
-      </header>
+      </div>
 
       <main className="home-main">
-        <section className="hero">
-          <h1>Ward Bingo <span className="hero-year">{card.year}</span></h1>
-          <div className="hero-intro">
-            <p>
-              A card for everyone in the ward, and one each household shares. Tap a space to see what it asks, then
-              open your own card to mark what you've done.
-            </p>
-            <Link className="button button-primary" to={cardLink}>Open my card</Link>
-          </div>
-        </section>
 
         <section className="ward-card">
           <div className="panel ward-card-grid">
@@ -63,7 +58,7 @@ export default function HomePage() {
                 const share = total > 0 ? done / total : 0
                 return {
                   className: goal.id === pickedId ? 'is-selected' : '',
-                  background: `rgba(15, 110, 140, ${(0.06 + 0.3 * share).toFixed(3)})`,
+                  background: `rgba(30, 108, 147, ${(0.06 + 0.3 * share).toFixed(3)})`,
                   ariaLabel: `${goal.title}: ${done} of ${total} households`,
                   footer: stats ? <span className="cell-tally">{done}</span> : null,
                   onClick: () => setPickedId(goal.id),
@@ -135,8 +130,12 @@ export default function HomePage() {
         )}
 
         <footer className="home-footer">
-          <span>bingo.springcreekward.org</span>
           <span>Only you and your household can see your card. This page shows ward totals.</span>
+          <span>
+            This is not an official website of the Church of Jesus Christ of Latter-day Saints. This website is
+            provided for members of the Spring Creek Ward.
+          </span>
+          <a className="text-link" href={MAIN_SITE}>Back to springcreekward.org</a>
         </footer>
       </main>
     </div>
