@@ -49,9 +49,10 @@ public sealed record GoalDefinition(
 
 /// <summary>
 /// The card everyone plays: 25 grid cells, each a goal id, "free", or null for a space
-/// that has not been decided yet. Loaded once from goals.json.
+/// that has not been decided yet. Theme, when set, is the ward's theme for the year and is what
+/// the free space in the middle of the card says. Loaded once from goals.json.
 /// </summary>
-public sealed record CardDefinition(int Year, string?[] Grid, GoalDefinition[] Goals, string? TimeZone = null);
+public sealed record CardDefinition(int Year, string?[] Grid, GoalDefinition[] Goals, string? TimeZone = null, string? Theme = null);
 
 public sealed class GoalCatalog
 {

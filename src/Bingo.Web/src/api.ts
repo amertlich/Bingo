@@ -32,6 +32,8 @@ export interface Cell {
 /** A grid cell is a goal id, "free", or null for a space that is not decided yet. */
 export interface CardDefinition {
   year: number
+  /** The ward's theme for the year. When set, the free space in the middle of the card says it. */
+  theme: string | null
   grid: (string | null)[]
   goals: Goal[]
 }

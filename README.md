@@ -54,7 +54,9 @@ A goal can also carry these optional settings:
 | `"replacedBy": "other-goal"` | After the closing date, a card that did not finish the space gets the other goal in its place. A card that did finish keeps the original. The other goal is listed under `goals` but not placed on the grid. |
 | `"total": "Temple visits"` | Adds the goal's count to a figure with that label on the home page. Goals sharing a label are summed. |
 
-Dates are whole days in the ward's time zone, set by `timeZone` at the top of the file.
+Dates are whole days in the ward's time zone, set by `timeZone` at the top of the file. `theme`,
+also at the top, is the ward's theme for the year: the free space in the middle of the card shows
+it. Remove it and the square reads "Free space".
 
 To release a new space, replace a `null` in the grid with a goal id and add the goal; give it an
 `opens` date to announce it ahead of time.

@@ -1,6 +1,7 @@
 {
   "year": 2027,
   "timeZone": "America/Denver",
+  "theme": "Rejoice in the Light of Christ",
   "grid": [
     "bom", "openhouse", "aof", "min", "fhe",
     "host", "gospel", "activity", "name", "project",

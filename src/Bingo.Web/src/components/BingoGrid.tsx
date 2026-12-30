@@ -27,6 +27,23 @@ interface Props {
 
 const LETTERS = ['B', 'I', 'N', 'G', 'O']
 
+/**
+ * The middle square, which every card starts with. It carries the ward's theme for the year under
+ * a small rising sun; without a theme it is a plain free space.
+ */
+function FreeSpace({ theme, ring }: { theme: string | null; ring: string }) {
+  if (!theme) return <div className={`cell cell-free${ring}`}>Free space</div>
+  return (
+    <div className={`cell cell-free cell-theme${ring}`} aria-label={`Free space: ${theme}`}>
+      <svg className="theme-sun" viewBox="0 0 48 26" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+        <path d="M13 24a11 11 0 0 1 22 0" fill="currentColor" stroke="none" />
+        <path d="M24 3v5M9.2 9.2l3.5 3.5M38.8 9.2l-3.5 3.5M3 24h4M41 24h4" />
+      </svg>
+      <span>{theme}</span>
+    </div>
+  )
+}
+
 /** The 5x5 card. Each page decides what a goal cell shows and does. */
 export default function BingoGrid({ card, cells, lines = [], cell }: Props) {
   const inLine = new Set(lines.flat())
@@ -43,7 +60,7 @@ export default function BingoGrid({ card, cells, lines = [], cell }: Props) {
         {cells.map((id, index) => {
           const ring = inLine.has(index) ? ' in-line' : ''
           if (id === 'free') {
-            return <div key={index} className={`cell cell-free${ring}`}>Free space</div>
+            return <FreeSpace key={index} theme={card.theme} ring={ring} />
           }
           const goal = id ? goals.get(id) : undefined
           if (!goal) {

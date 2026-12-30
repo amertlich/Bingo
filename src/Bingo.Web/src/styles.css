@@ -1034,3 +1034,20 @@ button:disabled {
 .cell-opens {
   font-weight: 700;
 }
+
+/* The free space when it carries the ward's theme: a small rising sun over the words. */
+.cell-theme {
+  flex-direction: column;
+  gap: clamp(2px, 1cqi, 8px);
+  font-family: var(--text);
+  font-weight: 700;
+  font-size: 1em;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.theme-sun {
+  flex: none;
+  width: clamp(22px, 7cqi, 44px);
+}

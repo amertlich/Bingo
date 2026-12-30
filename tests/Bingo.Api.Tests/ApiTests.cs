@@ -298,6 +298,14 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_card_carries_the_ward_theme_for_the_free_space()
+    {
+        var card = await _app.CreateClient().GetFromJsonAsync<CardView>("/api/card", GoalCatalog.JsonOptions);
+        Assert.Equal("Rejoice in the Light of Christ", card!.Theme);
+        Assert.Equal(GoalCatalog.FreeSpace, card.Grid[12]);
+    }
+
+    [Fact]
     public async Task Memorizing_either_scripture_finishes_the_space_and_both_are_counted()
     {
         var client = await _app.SignedInAsAsync("Marta", "0385");

@@ -52,7 +52,7 @@ public sealed record GoalView(
     string Id, string Label, string Title, string Description, GoalKind Kind, string[]? Items, string? CompleteWhen,
     int? WardTarget, string? Scope, DateOnly? Opens, DateOnly? Closes, string? ReplacedBy, string? Total, GoalStatus Status);
 
-public sealed record CardView(int Year, string?[] Grid, GoalView[] Goals);
+public sealed record CardView(int Year, string? Theme, string?[] Grid, GoalView[] Goals);
 
 public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider clock)
 {
@@ -64,7 +64,7 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
         var grid = card.Grid.Select(id => id is null or GoalCatalog.FreeSpace ? id : catalog.Effective(catalog.Find(id)!, false, today).Id).ToArray();
         var goals = card.Goals.Select(g => new GoalView(g.Id, g.Label, g.Title, g.Description, g.Kind, g.Items, g.CompleteWhen,
             g.WardTarget, g.Scope, g.Opens, g.Closes, g.ReplacedBy, g.Total, GoalCatalog.StatusOf(g, today))).ToArray();
-        return new CardView(card.Year, grid, goals);
+        return new CardView(card.Year, card.Theme, grid, goals);
     }
 
     public async Task<HouseholdView?> GetHouseholdAsync(int householdId, CancellationToken ct = default)
