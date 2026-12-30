@@ -41,7 +41,7 @@ const vertex = /* glsl */ `#version 300 es
 const lightFragment = /* glsl */ `#version 300 es
   precision highp float;
   uniform vec2 size, sun, tile, tileSpan, soften;
-  uniform float corners, time, dusk, light, spread;
+  uniform float corners, time, dusk, light, spread, fade;
   in vec2 at;
   out vec4 color;
   void main() {
@@ -69,7 +69,7 @@ const lightFragment = /* glsl */ `#version 300 es
     vec4 within = vec4(vec3(1.0, 0.76, 0.3) * bloom, bloom * 0.4);
 
     float edge = min(at.y + (1.0 - soften.x) * 1e5, size.y - at.y + (1.0 - soften.y) * 1e5);
-    color = mix(within, around, beyond) * smoothstep(0.0, size.y * 0.12, edge);
+    color = mix(within, around, beyond) * smoothstep(0.0, fade, edge);
   }
 `
 
@@ -216,10 +216,12 @@ export function playSunburst(square: HTMLElement, letters: HTMLElement, onEnd: (
   }
 
   // The canvas is part of the page and scrolls with it. It covers the screen and a little above and
-  // below, without going past the ends of the page and making it longer.
+  // below, without going past the ends of the page and making it longer. Letters above the top of the
+  // screen are about to be scrolled to, so it reaches a little above those too.
   const view = window.innerHeight
   const pageHeight = document.documentElement.scrollHeight
-  const top = Math.max(0, window.scrollY - view * 0.25)
+  const highest = Math.min(window.scrollY, window.scrollY + letters.getBoundingClientRect().top)
+  const top = Math.max(0, highest - view * 0.25)
   const bottom = Math.min(pageHeight, window.scrollY + view * 1.25)
   const width = pageWidth
   const height = bottom - top
@@ -276,6 +278,7 @@ export function playSunburst(square: HTMLElement, letters: HTMLElement, onEnd: (
     light.set('tile', tile.x, tile.y)
     light.set('tileSpan', tile.w, tile.h)
     light.set('corners', corners)
+    light.set('fade', view * 0.18)
     light.set('soften', top > 0 ? 1 : 0, bottom < pageHeight ? 1 : 0)
     light.set('time', still ? 0 : time)
     light.set('dusk', ease(time, 0, 0.8) * (1 - ease(time, SUNSET + 0.3, 1.2)))

@@ -214,6 +214,8 @@ button:disabled {
 .bingo-letters {
   justify-items: center;
   padding: 0 0 8px;
+  /* The sunburst can scroll up to the letters, and needs room for their glow. */
+  scroll-margin-top: 20px;
   font-size: clamp(18px, 5cqi, 30px);
   line-height: 1;
 }
