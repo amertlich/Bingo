@@ -87,9 +87,9 @@ jobs:
           app-name: 'spring-creek-bingo'
           slot-name: 'Production'
           package: .
-          # Leave nothing to App Service's guesswork: remove files from earlier deploys, say which
-          # app to start, and restart so the new files are the ones running. Without these the
-          # server can keep serving its "Welcome" placeholder after a successful deploy.
+          # Leave nothing to App Service's guesswork: remove files from earlier deploys and say
+          # which app to start. Without these the server can keep serving its "Welcome" placeholder
+          # after a successful deploy. The upload restarts the app itself, so no restart is asked
+          # for here; a second one only lengthens the outage.
           clean: true
-          restart: true
           startup-command: 'dotnet Bingo.Api.dll'
