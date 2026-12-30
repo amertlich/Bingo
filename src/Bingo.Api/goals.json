@@ -1,12 +1,13 @@
 {
   "year": 2027,
   "timeZone": "America/Denver",
+  "theme": "Rejoice in the Light of Christ",
   "grid": [
     "bom", "openhouse", "aof", "min", "fhe",
     "host", "gospel", "activity", "name", "project",
     "acts", "temple", "free", "familysearch", "bear",
-    "mem", "babysit", "write", null, null,
-    "gift", "hunt", "clean", null, null
+    "mem", "babysit", "write", "conference", "music",
+    "gift", "hunt", "clean", "invite", null
   ],
   "goals": [
     {
@@ -81,7 +82,41 @@
     { "id": "project", "label": "Service project", "title": "Join a service project", "description": "Volunteer through the JustServe app, at the cannery, or anywhere else.", "kind": "check" },
     { "id": "familysearch", "label": "Family\u200bSearch", "title": "Add to your family tree on FamilySearch", "description": "Sign in to familysearch.org and add a memory or reserve a family name to take to the temple.", "kind": "check" },
     { "id": "bear", "label": "Bear testimony", "title": "Bear your testimony in sacrament meeting", "description": "Share your testimony in a fast and testimony meeting.", "kind": "check" },
-    { "id": "mem", "label": "Memorize scripture", "title": "Memorize scripture", "description": "Choose a passage of scripture and learn it by heart.", "kind": "check" },
+    {
+      "id": "mem",
+      "label": "Memorize scripture",
+      "title": "Memorize scripture",
+      "description": "Learn one of these passages about the Light of Christ by heart. One finishes the space. Mark each one you learn.",
+      "kind": "checklist",
+      "completeWhen": "any",
+      "items": ["John 8:12", "Matthew 5:14-16"]
+    },
+    {
+      "id": "conference",
+      "label": "Light from conference",
+      "title": "Share light from general conference",
+      "description": "After general conference, share what brought you light: post in the Circles app or on social media, or comment in class. Either conference finishes the space.",
+      "kind": "checklist",
+      "completeWhen": "any",
+      "items": ["April conference", "October conference"],
+      "opens": "2027-04-03"
+    },
+    {
+      "id": "music",
+      "label": "Share music",
+      "title": "Share music",
+      "description": "Volunteer for a musical number in sacrament meeting, recruit someone to share a musical talent, or take part in our favorite hymn sacrament meeting.",
+      "kind": "check"
+    },
+    {
+      "id": "invite",
+      "label": "Invite a friend",
+      "title": "Invite someone to Easter or Christmas sacrament meeting",
+      "description": "Invite someone to join us for our Easter or Christmas sacrament meeting. Either one finishes the space.",
+      "kind": "checklist",
+      "completeWhen": "any",
+      "items": ["Easter sacrament meeting", "Christmas sacrament meeting"]
+    },
     { "id": "babysit", "label": "Babysit for the temple", "title": "Babysit so a family can attend the temple", "description": "Watch a family's children so the parents can attend the temple.", "kind": "check" },
     { "id": "write", "label": "Write testimony", "title": "Write your testimony", "description": "Put your testimony in writing.", "kind": "check" },
     { "id": "gift", "label": "Gift a Book of Mormon", "title": "Gift a Book of Mormon", "description": "Give a copy of the Book of Mormon to someone.", "kind": "check" },

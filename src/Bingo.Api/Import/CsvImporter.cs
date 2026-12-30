@@ -71,7 +71,7 @@ public sealed class CsvImporter(BingoDb db, TimeProvider clock)
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Reads rows keyed by normalised header ("First Name" and "first_name" both become "firstname").</summary>
+    /// <summary>Reads rows keyed by normalized header ("First Name" and "first_name" both become "firstname").</summary>
     private static List<(int Line, Dictionary<string, string> Row)> Read(string csv, string[] required, string file, List<string> problems)
     {
         var rows = new List<(int, Dictionary<string, string>)>();
