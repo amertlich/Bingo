@@ -86,12 +86,19 @@ It is drawn with WebGL (three.js, in `src/Bingo.Web/src/lanterns`), and the same
 as a list, which is also what a browser without WebGL shows.
 
 - **Anyone can read the messages**, signed in or not. They go up at once, with no review first.
-- A message is anonymous unless its writer ticks the box to include their name. The name is shown
-  as "Marta J.", because the sign-in search takes full names and the site never lists them. The
-  person's own household can always see which messages are theirs.
+- **Only people who are signed in see who wrote them**, and only when the writer ticked the box to
+  include their name; the rest say "Anonymous". The name is shown as "Marta J.", because the
+  sign-in search takes full names and the site never lists them. A visitor who is not signed in gets
+  the words alone: the server does not send them any names. The writer's own household can always see
+  which messages are theirs.
 - Anyone in a household can remove that household's messages. The act stays counted.
-- There is no page for removing another household's message. To take one down, delete its row from
-  the `Messages` table in the database.
+- **To take down anyone's message**, tap it seven times quickly, on its lantern or in the list, and
+  enter the six-digit creation code (`Bingo__HouseholdCreationCode`, described under "Signing in").
+  This cannot be undone, and the act stays counted. Everyone who has the code can do this. With no
+  code set, the taps do nothing.
+
+There are five lantern designs, each in a few colors, mixed through the sky. They are listed at the
+bottom of `src/Bingo.Web/src/lanterns/designs.ts`; take one off that list to stop using it.
 
 ## How progress is stored
 

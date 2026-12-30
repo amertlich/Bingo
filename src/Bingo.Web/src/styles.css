@@ -1357,8 +1357,25 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.lantern-list li {
+  touch-action: manipulation;
+}
+
 .lantern-list li:first-child {
   border-top: 0;
+}
+
+.takedown-text {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--ground);
+  overflow-wrap: anywhere;
+}
+
+.button-danger {
+  background: var(--error);
+  border-color: var(--error);
+  color: #fff;
 }
 
 .lantern-by {

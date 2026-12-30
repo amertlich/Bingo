@@ -55,11 +55,7 @@ public static class SessionEndpoints
         {
             if (!creation.Enabled) return Results.NotFound();
 
-            var check = creation.Check(request.CreationCode, http.Connection.RemoteIpAddress?.ToString() ?? "unknown");
-            if (check == CreationCodeCheck.Paused)
-                return Results.Json(new { error = "paused", message = "Too many wrong codes. Try again in a few minutes." }, statusCode: StatusCodes.Status429TooManyRequests);
-            if (check == CreationCodeCheck.Wrong)
-                return Results.Json(new { error = "wrong_code", message = "That creation code isn't right." }, statusCode: StatusCodes.Status403Forbidden);
+            if (RefuseCode(creation, request.CreationCode, http) is { } refusal) return refusal;
 
             var householdName = (request.HouseholdName ?? "").Trim();
             var firstName = (request.FirstName ?? "").Trim();
@@ -165,6 +161,18 @@ public static class SessionEndpoints
             await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         }
     }
+
+    /// <summary>
+    /// Checks the creation code, for everything that asks for it, so wrong tries anywhere count
+    /// toward the same pause. Returns the refusal, or null when the code is right.
+    /// </summary>
+    internal static IResult? RefuseCode(HouseholdCreation creation, string? code, HttpContext http) =>
+        creation.Check(code, http.Connection.RemoteIpAddress?.ToString() ?? "unknown") switch
+        {
+            CreationCodeCheck.Ok => null,
+            CreationCodeCheck.Paused => Results.Json(new { error = "paused", message = "Too many wrong codes. Try again in a few minutes." }, statusCode: StatusCodes.Status429TooManyRequests),
+            _ => Results.Json(new { error = "wrong_code", message = "That creation code isn't right." }, statusCode: StatusCodes.Status403Forbidden),
+        };
 
     private static Task SignInAsync(HttpContext http, SessionUser user) =>
         http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, user.ToPrincipal(),

@@ -24,8 +24,11 @@ public sealed record MemberView(
 /// <summary>A message as its own household sees it, whether or not the ward sees the name.</summary>
 public sealed record MessageView(int Id, string GoalId, string Text, bool ShowName);
 
-/// <summary>A message as anyone sees it. Name is null unless the person asked for it to be shown.</summary>
-public sealed record PublicMessage(string Text, string? Name);
+/// <summary>A message as the ward sees it. Name is null for an anonymous one, and always when names are not shown.</summary>
+public sealed record PublicMessage(int Id, string Text, string? Name);
+
+/// <summary>ShowsNames is true for someone signed in, so the page knows a missing name means anonymous.</summary>
+public sealed record PublicMessages(bool ShowsNames, PublicMessage[] Messages);
 
 /// <summary>
 /// A household's card. A space is filled for the household as soon as one member finishes it;
@@ -88,19 +91,22 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
     public const int MaxPublicMessages = 1000;
 
     /// <summary>
-    /// What people wrote about a goal, newest first. This is public, so it carries no ids or dates,
-    /// and a name only when its owner chose to show it. Even then it is a first name and an initial:
+    /// What people wrote about a goal, newest first. Anyone can read the words. Names are only for
+    /// people who are signed in, and only when the writer chose to show theirs; for anyone else the
+    /// answer does not even say which messages have one. A name is a first name and an initial:
     /// full names are what the sign-in search takes, and the site never hands those out.
     /// </summary>
-    public async Task<PublicMessage[]> GetMessagesAsync(string goalId, CancellationToken ct = default)
+    public async Task<PublicMessages> GetMessagesAsync(string goalId, bool withNames, CancellationToken ct = default)
     {
         var rows = await db.Messages.AsNoTracking()
             .Where(m => m.GoalId == goalId)
             .OrderByDescending(m => m.Id)
             .Take(MaxPublicMessages)
-            .Select(m => new { m.Text, m.ShowName, m.Person.FirstName, m.Person.LastName })
+            .Select(m => new { m.Id, m.Text, m.ShowName, m.Person.FirstName, m.Person.LastName })
             .ToListAsync(ct);
-        return rows.Select(m => new PublicMessage(m.Text, m.ShowName ? ShortName(m.FirstName, m.LastName) : null)).ToArray();
+        return new PublicMessages(withNames, rows
+            .Select(m => new PublicMessage(m.Id, m.Text, withNames && m.ShowName ? ShortName(m.FirstName, m.LastName) : null))
+            .ToArray());
     }
 
     /// <summary>"Marta Jensen" as "Marta J."</summary>

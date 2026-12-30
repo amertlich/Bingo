@@ -285,14 +285,19 @@ public class ApiTests : IAsyncLifetime
         Assert.Equal(2, member.Progress["acts"].Count);
         Assert.Equal(["Took dinner over", "Shoveled a walk"], member.Messages.Select(m => m.Text));
 
-        var anyone = _app.CreateClient();
-        var messages = await anyone.GetFromJsonAsync<PublicMessage[]>("/api/goals/acts/messages");
-        Assert.Equal([new("Took dinner over", "Marta J."), new("Shoveled a walk", null)], messages!);
+        // Someone signed in, in any household, sees the name that was offered and never a full name.
+        var grace = await _app.SignedInAsAsync("Grace", "0590");
+        var forGrace = await grace.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages");
+        Assert.True(forGrace!.ShowsNames);
+        Assert.Equal([("Took dinner over", "Marta J."), ("Shoveled a walk", null)], forGrace.Messages.Select(m => (m.Text, m.Name)));
+        Assert.DoesNotContain("Jensen", await grace.GetStringAsync("/api/goals/acts/messages"));
 
-        // Nothing public ties the anonymous one to a person, and full names are never sent.
-        var json = await anyone.GetStringAsync("/api/goals/acts/messages");
-        Assert.DoesNotContain("Jensen", json);
-        Assert.DoesNotContain("id\"", json, StringComparison.OrdinalIgnoreCase);
+        // Anyone else gets the words alone.
+        var anyone = _app.CreateClient();
+        var forAnyone = await anyone.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages");
+        Assert.False(forAnyone!.ShowsNames);
+        Assert.Equal([("Took dinner over", null), ("Shoveled a walk", (string?)null)], forAnyone.Messages.Select(m => (m.Text, m.Name)));
+        Assert.DoesNotContain("Marta", await anyone.GetStringAsync("/api/goals/acts/messages"));
         var stats = await anyone.GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
         Assert.Equal(2, stats!.Goals["acts"].Total);
     }
@@ -316,7 +321,7 @@ public class ApiTests : IAsyncLifetime
 
         var household = await BingoApp.ReadHouseholdAsync(await client.GetAsync("/api/household"));
         Assert.Equal(0, household.Members.Single(m => m.Id == marta).Progress["acts"].Count);
-        Assert.Empty((await client.GetFromJsonAsync<PublicMessage[]>("/api/goals/acts/messages"))!);
+        Assert.Empty((await client.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages"))!.Messages);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/goals/temple/messages")).StatusCode);
     }
 

@@ -8,7 +8,7 @@ public enum CreationCodeCheck { Ok, Wrong, Paused }
 /// <summary>
 /// Lets someone who is not on the ward list set up a household for themselves, if they know the
 /// creation code. The code is six digits, set as Bingo:HouseholdCreationCode; with no code set the
-/// feature is off.
+/// feature is off. The same code also takes down messages.
 ///
 /// Wrong codes are counted for each address, and too many pause that address for a while, so one
 /// visitor's mistakes do not shut everyone else out. A much larger count across all addresses

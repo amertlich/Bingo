@@ -93,7 +93,7 @@ export default function ActLog({ goal, member, caption, onChange }: Props) {
           <input type="checkbox" checked={showName} disabled={busy} onChange={(e) => setShowName(e.target.checked)} />
           <span>
             Include the name {shortName(member.firstName, member.lastName)}
-            <span className="muted small">Otherwise the message is anonymous to everyone outside your household.</span>
+            <span className="muted small">Only people who are signed in will see it. Otherwise the message is anonymous to everyone outside your household.</span>
           </span>
         </label>
         {error && <p className="form-error" role="alert">{error}</p>}

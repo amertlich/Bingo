@@ -40,7 +40,7 @@ export interface CardDefinition {
   theme: string | null
   grid: (string | null)[]
   goals: Goal[]
-  /** Whether someone who is not on the ward list can set up a household with the creation code. */
+  /** Whether there is a creation code, which sets up households for people not on the ward list and takes down messages. */
   canCreateHouseholds: boolean
 }
 
@@ -67,10 +67,17 @@ export interface Message {
   showName: boolean
 }
 
-/** A message as anyone sees it. The name is null when its writer stayed anonymous. */
+/** A message as the ward sees it. The name is null when its writer stayed anonymous, or when names are not shown. */
 export interface PublicMessage {
+  id: number
   text: string
   name: string | null
+}
+
+export interface PublicMessages {
+  /** False for someone who is not signed in: they are not told who wrote anything, or that anyone chose not to say. */
+  showsNames: boolean
+  messages: PublicMessage[]
 }
 
 export interface Member {
@@ -182,7 +189,9 @@ export const api = {
     request<Household>('PUT', `/people/${personId}/progress/${encodeURIComponent(goalId)}`, change),
   setHouseholdProgress: (goalId: string, change: ProgressChange) =>
     request<Household>('PUT', `/household/progress/${encodeURIComponent(goalId)}`, change),
-  messages: (goalId: string) => request<PublicMessage[]>('GET', `/goals/${encodeURIComponent(goalId)}/messages`),
+  messages: (goalId: string) => request<PublicMessages>('GET', `/goals/${encodeURIComponent(goalId)}/messages`),
+  /** Deletes any household's message, for someone who has the creation code. */
+  takeDownMessage: (messageId: number, code: string) => request<void>('POST', `/messages/${messageId}/takedown`, { code }),
   /** Adds one to the count along with the words about it. */
   addMessage: (personId: number, goalId: string, text: string, showName: boolean) =>
     request<Household>('POST', `/people/${personId}/messages/${encodeURIComponent(goalId)}`, { text, showName }),

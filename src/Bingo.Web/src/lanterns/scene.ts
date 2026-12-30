@@ -1,9 +1,11 @@
 import {
   AdditiveBlending, BackSide, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group,
   LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, PerspectiveCamera, PlaneGeometry, Points, Raycaster, Scene,
-  ShaderMaterial, SphereGeometry, SplineCurve, Vector2, Vector3, WebGLRenderer,
+  ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import type { PublicMessage } from '../api'
+import { createDesigns } from './designs'
+import type { Design } from './designs'
 
 export interface LanternScene {
   /** Flies to one lantern, or back out among them with null. */
@@ -18,9 +20,14 @@ export interface LanternScene {
 interface Options {
   canvas: HTMLCanvasElement
   messages: PublicMessage[]
+  /** Whether to say who wrote each one, which includes saying "Anonymous". */
+  showNames: boolean
+  /** The lantern to begin beside. */
+  start: number
   /** With reduced motion nothing bobs or flickers, and the view moves without gliding. */
   still: boolean
-  onPick: (index: number | null) => void
+  /** A tap on a lantern, or on the sky, and when it happened. */
+  onPick: (index: number | null, at: number) => void
   /** A sideways swipe while reading: 1 for the next lantern, -1 for the one before. */
   onStep: (by: 1 | -1) => void
   onLost: () => void
@@ -32,11 +39,9 @@ const SPACING = 2.7
 const LEAD = 8
 /** Only this many lanterns exist at once; they are reused along the way, however many messages there are. */
 const POOL = 26
-const HEIGHT = 2.7
-/** The half-width and half-height of the paper the words are drawn on, in the same units as the lantern. */
-const TEXT_W = 0.74
-const TEXT_H = 0.88
-const TEXT_Y = 0.12
+/** The space a lantern of any design needs when it is being read. */
+const HEIGHT = 2.75
+const WIDTH = 2.35
 const FOV = 50
 
 /** The same scatter every visit: a number from 0 to 1 for each lantern and purpose. */
@@ -45,45 +50,15 @@ function scatter(index: number, salt: number) {
   return x - Math.floor(x)
 }
 
-/** A sky lantern: a soft-cornered paper bag, open at the bottom, widest near the shoulders, with a domed top. */
-function lanternGeometry() {
-  const around = 64
-  const profile = new SplineCurve([
-    [0.66, -1.35], [0.7, -1.2], [0.77, -0.85], [0.84, -0.45], [0.91, 0], [0.96, 0.4], [0.97, 0.68],
-    [0.93, 0.92], [0.83, 1.1], [0.66, 1.23], [0.42, 1.31], [0.18, 1.345], [0, 1.35],
-  ].map(([radius, height]) => new Vector2(radius, height))).getPoints(36)
-  const positions: number[] = []
-  const indexes: number[] = []
-  for (const { x: radius, y } of profile) {
-    for (let i = 0; i <= around; i++) {
-      const angle = (i / around) * Math.PI * 2
-      const s = Math.sin(angle)
-      const c = Math.cos(angle)
-      // Between a circle and a square, so the front is flat enough to read.
-      const r = radius / Math.pow(Math.abs(s) ** 3 + Math.abs(c) ** 3, 1 / 3)
-      positions.push(s * r, y, c * r)
-    }
-  }
-  const row = around + 1
-  for (let j = 0; j < profile.length - 1; j++) {
-    for (let i = 0; i < around; i++) {
-      const a = j * row + i
-      indexes.push(a, a + 1, a + row, a + 1, a + row + 1, a + row)
-    }
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setIndex(indexes)
-  geometry.computeVertexNormals()
-  return geometry
-}
-
 const paperVertex = /* glsl */ `
+  attribute float part;
+  varying float vPart;
   varying vec3 vAt;
   varying vec3 vNormalView;
   varying vec3 vToEye;
   void main() {
     vAt = position;
+    vPart = part;
     vec4 view = modelViewMatrix * vec4(position, 1.0);
     vNormalView = normalize(normalMatrix * normal);
     vToEye = normalize(-view.xyz);
@@ -91,17 +66,17 @@ const paperVertex = /* glsl */ `
   }
 `
 
-// The paper is lit from inside by the flame: brightest low down, deepening to orange at the top and edges.
+// The paper is lit from inside by the flame: brightest low down, deepening toward the top and edges.
 const paperFragment = /* glsl */ `
   uniform sampler2D words;
-  uniform vec3 tint;
-  uniform vec3 haze;
-  uniform float far;
-  uniform float glow;
-  uniform float opacity;
+  uniform vec3 hot, warm, deep, ink, trim, accent, haze;
+  uniform vec3 page;
+  uniform vec2 span;
+  uniform float rise, seams, ribs, far, glow, opacity;
   varying vec3 vAt;
   varying vec3 vNormalView;
   varying vec3 vToEye;
+  varying float vPart;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -109,30 +84,36 @@ const paperFragment = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
   void main() {
-    float h = (vAt.y + 1.35) / 2.7;
     float facing = abs(dot(normalize(vNormalView), normalize(vToEye)));
-    vec3 hot = vec3(1.0, 0.89, 0.60);
-    vec3 warm = mix(vec3(1.0, 0.70, 0.31), tint, 0.35);
-    vec3 deep = tint * vec3(0.80, 0.55, 0.45);
-    vec3 color = mix(hot, warm, smoothstep(0.0, 0.62, h));
-    color = mix(color, deep, smoothstep(0.55, 1.0, h) * 0.75);
-    color = mix(deep * 0.85, color, smoothstep(0.0, 0.75, facing));
-
     float angle = atan(vAt.x, vAt.z);
-    float fibers = noise(vec2(angle * 26.0, vAt.y * 5.0)) * 0.6 + noise(vec2(angle * 7.0, vAt.y * 22.0)) * 0.4;
-    color *= 0.94 + 0.1 * fibers;
-    // Four seams where the sheets of paper meet, and the hoop around the opening.
-    float seam = abs(fract(angle / 1.5708) - 0.5);
-    color *= 1.0 - 0.2 * smoothstep(0.022, 0.0, seam);
-    color *= 1.0 - 0.6 * smoothstep(0.05, 0.02, abs(vAt.y + 1.33));
-    color *= glow;
+    vec3 color;
+    if (vPart > 1.5) {
+      // Petals and tassels, darker at the root and catching the light toward the tip.
+      color = accent * mix(0.5, 1.12, clamp(vPart - 2.0, 0.0, 1.0)) * (0.72 + 0.28 * facing);
+    } else if (vPart > 0.5) {
+      color = trim * (0.5 + 0.6 * facing) + hot * 0.05;
+    } else {
+      float h = clamp((vAt.y - span.x) / (span.y - span.x), 0.0, 1.0);
+      color = mix(hot, warm, smoothstep(0.0, rise, h));
+      color = mix(color, deep, smoothstep(0.55, 1.0, h) * 0.75);
+      color = mix(deep * 0.85, color, smoothstep(0.0, 0.75, facing));
 
-    if (!gl_FrontFacing) color = hot * glow * mix(1.0, 0.75, h);
-    else if (vAt.z > 0.0) {
-      // Laid straight on from the front, so the words do not bend around the sides.
-      vec2 at = vec2(vAt.x / ${TEXT_W.toFixed(3)}, (vAt.y - ${TEXT_Y.toFixed(3)}) / ${TEXT_H.toFixed(3)}) * 0.5 + 0.5;
-      if (at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0)
-        color = mix(color, vec3(0.20, 0.07, 0.03), texture2D(words, at).a * 0.94);
+      float fibers = noise(vec2(angle * 26.0, vAt.y * 5.0)) * 0.6 + noise(vec2(angle * 7.0, vAt.y * 22.0)) * 0.4;
+      color *= 0.94 + 0.1 * fibers;
+      if (seams > 0.0) {
+        float seam = abs(fract(angle * seams / 6.28318) - 0.5) / seams;
+        color *= 1.0 - 0.2 * smoothstep(0.0055, 0.0, seam);
+      }
+      if (ribs > 0.0) color *= 1.0 - 0.13 * smoothstep(0.1, 0.0, abs(fract(vAt.y * ribs) - 0.5));
+      color *= glow;
+
+      if (!gl_FrontFacing) color = hot * glow * mix(1.0, 0.75, h);
+      else if (vAt.z > 0.0) {
+        // Laid straight on from the front, so the words do not bend around the sides.
+        vec2 at = vec2(vAt.x / page.x, (vAt.y - page.z) / page.y) * 0.5 + 0.5;
+        if (at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0)
+          color = mix(color, ink, texture2D(words, at).a * 0.95);
+      }
     }
     gl_FragColor = vec4(mix(color, haze, far), opacity);
   }
@@ -144,10 +125,11 @@ const haloVertex = /* glsl */ `
 `
 const haloFragment = /* glsl */ `
   uniform float strength;
+  uniform vec3 color;
   varying vec2 vUv;
   void main() {
     float d = max(0.0, 1.0 - length(vUv));
-    gl_FragColor = vec4(vec3(1.0, 0.56, 0.20) * d * d * strength, 1.0);
+    gl_FragColor = vec4(color * d * d * strength, 1.0);
   }
 `
 
@@ -241,40 +223,46 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
   return lines
 }
 
-/** Draws a message as large as will fit, with the name (or "Anonymous") under it. */
-function drawWords(canvas: HTMLCanvasElement, message: PublicMessage, width: number) {
+/** Draws a message as large as will fit, with who wrote it underneath, if that is shown. */
+function drawWords(canvas: HTMLCanvasElement, text: string, by: string | null, named: boolean, width: number, shape: number) {
   canvas.width = width
-  canvas.height = Math.round((width * TEXT_H) / TEXT_W)
+  canvas.height = Math.round(width * shape)
   const context = canvas.getContext('2d')
   if (!context) return
   const nameSize = width * 0.068
-  const room = canvas.height - nameSize * 2.4
+  const foot = by ? nameSize * 2.2 : 0
+  const room = canvas.height - foot - nameSize * 0.2
   let size = width * 0.15
   let lines: string[] = []
   for (; size > width * 0.04; size *= 0.94) {
     context.font = `700 ${size}px Lato, Arial, sans-serif`
-    lines = wrap(context, message.text, width * 0.96)
+    lines = wrap(context, text, width * 0.96)
     if (lines.length * size * 1.24 <= room) break
   }
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   const block = lines.length * size * 1.24
-  const top = (canvas.height - block - nameSize * 2.2) / 2
+  const top = (canvas.height - block - foot) / 2
   lines.forEach((line, i) => context.fillText(line, width / 2, top + (i + 0.5) * size * 1.24))
-  context.font = `${message.name ? 700 : 400} ${nameSize}px Lato, Arial, sans-serif`
-  context.fillText(message.name ?? 'Anonymous', width / 2, top + block + nameSize * 1.5, width * 0.96)
+  if (!by) return
+  context.font = `${named ? 700 : 400} ${nameSize}px Lato, Arial, sans-serif`
+  context.fillText(by, width / 2, top + block + nameSize * 1.5, width * 0.96)
 }
 
 const HAZE = new Color(0.07, 0.115, 0.2)
-const TINTS = [new Color(1, 0.55, 0.2), new Color(1, 0.42, 0.2), new Color(1, 0.63, 0.26), new Color(0.98, 0.36, 0.22)]
 
-function createLantern(paper: BufferGeometry, plane: BufferGeometry) {
+function createLantern(designs: Design[], plane: BufferGeometry) {
   const canvas = document.createElement('canvas')
+  const color = () => ({ value: HAZE })
+  const uniforms = {
+    words: { value: null as CanvasTexture | null },
+    hot: color(), warm: color(), deep: color(), ink: color(), trim: color(), accent: color(), haze: color(),
+    page: { value: new Vector3() }, span: { value: new Vector2() },
+    rise: { value: 1 }, seams: { value: 0 }, ribs: { value: 0 },
+    far: { value: 0 }, glow: { value: 1 }, opacity: { value: 1 },
+  }
   const material = new ShaderMaterial({
-    uniforms: {
-      words: { value: null as CanvasTexture | null }, tint: { value: TINTS[0] }, haze: { value: HAZE },
-      far: { value: 0 }, glow: { value: 1 }, opacity: { value: 1 },
-    },
+    uniforms,
     vertexShader: paperVertex,
     fragmentShader: paperFragment,
     side: DoubleSide,
@@ -282,7 +270,7 @@ function createLantern(paper: BufferGeometry, plane: BufferGeometry) {
     forceSinglePass: false,
   })
   const halo = new Mesh(plane, new ShaderMaterial({
-    uniforms: { strength: { value: 0.5 } },
+    uniforms: { strength: { value: 0.5 }, color: { value: HAZE } },
     vertexShader: haloVertex,
     fragmentShader: haloFragment,
     blending: AdditiveBlending,
@@ -290,10 +278,11 @@ function createLantern(paper: BufferGeometry, plane: BufferGeometry) {
     depthWrite: false,
   }))
   halo.scale.setScalar(6.4)
-  const body = new Mesh(paper, material)
+  const body = new Mesh(designs[0].geometry, material)
   const group = new Group()
   group.add(halo, body)
   let texture: CanvasTexture | null = null
+  let design = designs[0]
   return {
     group, body, halo, material,
     index: -1,
@@ -301,15 +290,29 @@ function createLantern(paper: BufferGeometry, plane: BufferGeometry) {
     fade: 1,
     /** 1 while it is being read: it stops swaying and turns to face the reader. */
     settle: 0,
-    write(message: PublicMessage, sharp: boolean, anisotropy: number) {
-      drawWords(canvas, message, sharp ? 1024 : 384)
+    /** Turns this into the lantern for one message. The message decides the design, so it is the same every visit. */
+    become(message: PublicMessage) {
+      design = designs[message.id % designs.length]
+      const palette = design.palettes[Math.floor(scatter(message.id, 7) * design.palettes.length)]
+      body.geometry = design.geometry
+      for (const key of ['hot', 'warm', 'deep', 'ink', 'trim', 'accent'] as const) uniforms[key].value = palette[key]
+      halo.material.uniforms.color.value = palette.halo
+      uniforms.page.value.set(design.page.w, design.page.h, design.page.y)
+      uniforms.span.value.set(...design.span)
+      uniforms.rise.value = design.rise
+      uniforms.seams.value = design.seams
+      uniforms.ribs.value = design.ribs
+    },
+    write(message: PublicMessage, showNames: boolean, sharp: boolean, anisotropy: number) {
+      const by = showNames ? (message.name ?? 'Anonymous') : null
+      drawWords(canvas, message.text, by, message.name !== null, sharp ? 1024 : 384, design.page.h / design.page.w)
       // A texture cannot change size once it is on the graphics card, so each drawing gets its own.
       texture?.dispose()
       texture = new CanvasTexture(canvas)
       texture.minFilter = LinearMipmapLinearFilter
       texture.magFilter = LinearFilter
       texture.anisotropy = anisotropy
-      material.uniforms.words.value = texture
+      uniforms.words.value = texture
     },
     dispose() {
       texture?.dispose()
@@ -320,13 +323,13 @@ function createLantern(paper: BufferGeometry, plane: BufferGeometry) {
 }
 
 /** Throws when the browser cannot give a WebGL context; the page then shows the messages as a list. */
-export function createLanternScene({ canvas, messages, still, onPick, onStep, onLost }: Options): LanternScene {
+export function createLanternScene({ canvas, messages, showNames, start: startAt, still, onPick, onStep, onLost }: Options): LanternScene {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
   const scene = new Scene()
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 200)
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
-  const paper = lanternGeometry()
+  const designs = createDesigns()
   const plane = new PlaneGeometry(1, 1)
   const skyGeometry = new SphereGeometry(100, 48, 32)
   const skyMaterial = new ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide, depthWrite: false })
@@ -344,12 +347,12 @@ export function createLanternScene({ canvas, messages, still, onPick, onStep, on
   scene.add(backdrop)
 
   const last = messages.length - 1
-  const pool = Array.from({ length: Math.min(POOL, messages.length) }, () => createLantern(paper, plane))
+  const pool = Array.from({ length: Math.min(POOL, messages.length) }, () => createLantern(designs, plane))
   for (const lantern of pool) scene.add(lantern.group)
 
   let aspect = 1
   /** Where the view is headed along the line, in lanterns. */
-  let goal = 0
+  let goal = MathUtils.clamp(startAt, 0, Math.max(0, last))
   let speed = 0
   let look = 0
   let lookGoal = 0
@@ -373,7 +376,7 @@ export function createLanternScene({ canvas, messages, still, onPick, onStep, on
   /** Far enough back that the whole lantern fits between the buttons, whatever the screen's shape. */
   const readingDistance = () => {
     const half = Math.tan(MathUtils.degToRad(FOV / 2))
-    return Math.max(HEIGHT / 0.68 / (2 * half), 2.1 / 0.94 / (2 * half * aspect)) + 0.95
+    return Math.max(HEIGHT / 0.68 / (2 * half), WIDTH / 0.98 / (2 * half * aspect)) + 0.95
   }
 
   function resize() {
@@ -432,11 +435,13 @@ export function createLanternScene({ canvas, messages, still, onPick, onStep, on
           if (lantern.index !== index) lantern.group.visible = false
           continue
         }
-        if (lantern.index !== index) lantern.fade = 0
+        if (lantern.index !== index) {
+          lantern.fade = 0
+          lantern.become(messages[index])
+        }
         lantern.index = index
         lantern.sharp = reading
-        lantern.write(messages[index], reading, anisotropy)
-        lantern.material.uniforms.tint.value = TINTS[Math.floor(scatter(index, 7) * TINTS.length)]
+        lantern.write(messages[index], showNames, reading, anisotropy)
       }
 
       const { x, y, z } = place(index)
@@ -522,7 +527,7 @@ export function createLanternScene({ canvas, messages, still, onPick, onStep, on
     if (event.type === 'pointercancel') return
     if (!moved) {
       const index = pick(event)
-      onPick(index === focused ? null : index)
+      onPick(index, event.timeStamp)
       return
     }
     // A finger that stopped before lifting should leave the view where it is.
@@ -553,8 +558,8 @@ export function createLanternScene({ canvas, messages, still, onPick, onStep, on
   canvas.addEventListener('wheel', wheel, { passive: false })
   canvas.addEventListener('webglcontextlost', lost)
   resize()
-  // Start a little way back and drift in.
-  camera.position.set(0, 0.1, LEAD + 7)
+  // Start a little way back and drift in, or right beside a lantern further along.
+  camera.position.set(0, 0.1, LEAD - goal * SPACING + (goal > 0 ? 0 : 7))
   frame = requestAnimationFrame(draw)
 
   return {
@@ -573,7 +578,7 @@ export function createLanternScene({ canvas, messages, still, onPick, onStep, on
       canvas.removeEventListener('wheel', wheel)
       canvas.removeEventListener('webglcontextlost', lost)
       for (const lantern of pool) lantern.dispose()
-      for (const thing of [paper, plane, skyGeometry, skyMaterial, starsGeometry, starMaterial]) thing.dispose()
+      for (const thing of [...designs.map((d) => d.geometry), plane, skyGeometry, skyMaterial, starsGeometry, starMaterial]) thing.dispose()
       renderer.dispose()
     },
   }

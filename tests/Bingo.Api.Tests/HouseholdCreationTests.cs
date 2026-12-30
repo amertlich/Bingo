@@ -71,6 +71,48 @@ public class HouseholdCreationTests
     }
 
     [Fact]
+    public async Task The_code_takes_down_any_message_and_leaves_the_act_counted()
+    {
+        using var app = new BingoApp().WithCreationCode(Code);
+        await app.SeedAsync();
+        var marta = await app.SignedInAsAsync("Marta", "0385");
+        await marta.PostAsJsonAsync($"/api/people/{await app.PersonIdAsync("Marta")}/messages/acts", new { text = "Raked leaves" });
+
+        // The code is what counts, not being signed in.
+        var client = app.CreateClient();
+        async Task<PublicMessage[]> Messages() => (await client.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages"))!.Messages;
+        var path = $"/api/messages/{(await Messages()).Single().Id}/takedown";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path, new { code = "111111" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await marta.PostAsJsonAsync(path, new { })).StatusCode);
+        Assert.Single(await Messages());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(path, new { code = Code })).StatusCode);
+        Assert.Empty(await Messages());
+        var stats = await client.GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
+        Assert.Equal(1, stats!.Goals["acts"].Total);
+    }
+
+    [Fact]
+    public async Task Guessing_the_code_on_messages_pauses_it_everywhere()
+    {
+        using var app = new BingoApp().WithCreationCode(Code);
+        var client = app.CreateClient();
+        for (var i = 0; i < HouseholdCreation.WrongCodesPerAddress; i++)
+            await client.PostAsJsonAsync("/api/messages/1/takedown", new { code = "111111" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/messages/1/takedown", new { code = Code })).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/households", NewHousehold(Code))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Messages_cannot_be_taken_down_until_a_code_is_set()
+    {
+        using var app = new BingoApp();
+        Assert.Equal(HttpStatusCode.NotFound, (await app.CreateClient().PostAsJsonAsync("/api/messages/1/takedown", new { code = Code })).StatusCode);
+    }
+
+    [Fact]
     public async Task A_wrong_code_creates_nothing()
     {
         using var app = new BingoApp().WithCreationCode(Code);
