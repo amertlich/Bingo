@@ -122,6 +122,11 @@ signed in to a household can mark progress for its members and add someone the l
 PINs are stored hashed, and repeated wrong PINs lock a name for a while. Changing a PIN asks for
 the current one and signs out every other device that used the old PIN.
 
+When a name is not found, the sign-in page can offer to create a new household, for someone the
+ward list missed entirely. That needs a six-digit creation code, which you set as the app setting
+`Bingo__HouseholdCreationCode` and give to whoever needs it. With no code set, the option does not
+appear.
+
 ## Deploying to Azure App Service
 
 ```sh

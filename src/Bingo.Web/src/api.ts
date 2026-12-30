@@ -36,6 +36,17 @@ export interface CardDefinition {
   theme: string | null
   grid: (string | null)[]
   goals: Goal[]
+  /** Whether someone who is not on the ward list can set up a household with the creation code. */
+  canCreateHouseholds: boolean
+}
+
+export interface NewHousehold {
+  creationCode: string
+  householdName: string
+  householdPin: string
+  firstName: string
+  lastName: string
+  pin: string
 }
 
 export interface GoalProgress {
@@ -142,6 +153,8 @@ export const api = {
   /** Resolves to null when nobody is signed in. */
   session: async () => (await request<Session | undefined>('GET', '/session')) ?? null,
   signIn: (kind: string, id: number, pin: string) => request<Session>('POST', '/session', { kind, id, pin }),
+  /** Creates the household and its first person, and signs in as that person. */
+  createHousehold: (household: NewHousehold) => request<Session>('POST', '/households', household),
   signOut: () => request<void>('DELETE', '/session'),
   changePin: (currentPin: string, pin: string) => request<void>('PUT', '/pin', { currentPin, pin }),
   household: () => request<Household>('GET', '/household'),

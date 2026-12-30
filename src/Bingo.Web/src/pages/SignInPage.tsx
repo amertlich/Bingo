@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import type { DirectoryEntry } from '../api'
 import { useApp } from '../appState'
+import CreateHousehold from '../components/CreateHousehold'
 import { BackIcon, CheckIcon } from '../components/icons'
 
 type Search =
@@ -16,9 +17,10 @@ type Search =
 const isFullName = (text: string) => text.trim().split(/\s+/).filter((word) => /\p{L}/u.test(word)).length >= 2
 
 export default function SignInPage() {
-  const { signedIn } = useApp()
+  const { card, signedIn } = useApp()
   const navigate = useNavigate()
   const [name, setName] = useState('')
+  const [creating, setCreating] = useState(false)
   const [search, setSearch] = useState<Search>({ state: 'idle' })
   const [searchError, setSearchError] = useState<string | null>(null)
   const [picked, setPicked] = useState<DirectoryEntry | null>(null)
@@ -95,6 +97,7 @@ export default function SignInPage() {
               value={name}
               onChange={(e) => {
                 setName(e.target.value)
+                setCreating(false)
                 setSearch({ state: 'idle' })
                 setSearchError(null)
                 setPicked(null)
@@ -114,10 +117,26 @@ export default function SignInPage() {
         </form>
 
         {search.state === 'done' && matches.length === 0 && (
-          <p className="status" role="status">
-            We couldn't find that name. Check the spelling, and try the name the ward has for you (Katherine, not
-            Kate). Someone in your household can also add you from the household card.
-          </p>
+          <>
+            <p className="status" role="status">
+              We couldn't find that name. Check the spelling, and try the name the ward has for you (Katherine, not
+              Kate). Someone in your household can also add you from the household card.
+            </p>
+            {card.canCreateHouseholds && !creating && (
+              <button type="button" className="button button-outline button-wide" onClick={() => setCreating(true)}>
+                Create a new household
+              </button>
+            )}
+            {creating && (
+              <CreateHousehold
+                typedName={name}
+                onCreated={async (session) => {
+                  await signedIn(session)
+                  navigate('/card', { replace: true })
+                }}
+              />
+            )}
+          </>
         )}
 
         {matches.length > 0 && (

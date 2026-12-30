@@ -1079,3 +1079,22 @@ button:disabled {
   width: clamp(24px, 8cqi, 48px);
   color: var(--theme-sun);
 }
+
+/* Setting up a household from the sign-in page. */
+.button-wide {
+  width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.create-household {
+  padding: 18px 16px 20px;
+}
+
+.create-household h2 {
+  font-size: 26px;
+}
+
+.input-code {
+  width: 220px;
+}

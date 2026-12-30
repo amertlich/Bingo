@@ -20,6 +20,7 @@ Directory.CreateDirectory(dataDirectory);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(GoalCatalog.Load(Path.Combine(builder.Environment.ContentRootPath, "goals.json")));
 builder.Services.AddSingleton<PinService>();
+builder.Services.AddSingleton<HouseholdCreation>();
 builder.Services.AddScoped<CardService>();
 builder.Services.AddScoped<CsvImporter>();
 
@@ -97,6 +98,9 @@ using (var scope = app.Services.CreateScope())
 // App Service's Linux images can add this middleware themselves (ASPNETCORE_FORWARDEDHEADERS_ENABLED).
 // It must run once only, or the caller's address is read wrongly.
 if (!app.Configuration.GetValue("ForwardedHeaders_Enabled", false)) app.UseForwardedHeaders();
+if (app.Services.GetRequiredService<HouseholdCreation>().IsMisconfigured)
+    app.Logger.LogWarning("Bingo:HouseholdCreationCode is set but is not six digits, so creating households is turned off.");
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRateLimiter();
