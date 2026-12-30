@@ -73,6 +73,10 @@ To change it (next year's date or theme), edit the words in that file, open it i
 1200x630, and save a screenshot over the PNG. Apps keep their own copy of a preview for a while,
 so an old link may show the old picture.
 
+The icon a phone shows when the site is saved to the home screen is
+`public/apple-touch-icon.png`, the same small bingo card. Its source is
+`share-image/touch-icon.html`, at 180x180.
+
 ## How progress is stored
 
 The database holds plain facts about one person: a goal ticked, a checklist item ticked, or a
