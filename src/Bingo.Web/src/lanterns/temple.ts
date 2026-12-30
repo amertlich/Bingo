@@ -168,7 +168,7 @@ function buildTemple() {
       const middle = -66 + (i + 0.5) * bay
       battlements(on, middle - bay / 2 + 2.6, middle + bay / 2 - 2.6, 91, 3, 3)
       // The addition covers the last two bays on the north.
-      if (side > 0 && middle > 36) continue
+      if (side > 0 && middle < -36) continue
       opening(on, middle, 5.4, 52, 74, 'trim', 'glass')
       opening(on, middle, 5.4, 17, 38, 'trim', 'glass')
       opening(on, middle, 4.4, 3, 8, 'trim', 'glass', 0.6)
@@ -179,13 +179,13 @@ function buildTemple() {
       battlements(face, side > 0 ? 24 : -39, side > 0 ? 39 : -24, 91, 3, 3)
     }
 
-    // The lower addition stands on the north side only, toward the west end.
+    // The lower addition stands on the north side only, beside the east tower.
     if (side < 0) continue
     const x = 54
-    box('stone', x, -51, [11, 17], [0, 72])
-    box('roof', x, -51, [10, 16], [72, 72.5])
-    for (const y of [12, 40, 65]) box('trim', x, -51, [11.7, 17.7], [y, y + 1.4])
-    for (const [face, reach] of [[wall(65, -51, RIGHT), 17], [wall(x, -34, 0), 11], [wall(x, -68, Math.PI), 11]] as const) {
+    box('stone', x, 51, [11, 17], [0, 72])
+    box('roof', x, 51, [10, 16], [72, 72.5])
+    for (const y of [12, 40, 65]) box('trim', x, 51, [11.7, 17.7], [y, y + 1.4])
+    for (const [face, reach] of [[wall(65, 51, RIGHT), 17], [wall(x, 68, 0), 11], [wall(x, 34, Math.PI), 11]] as const) {
       for (const along of [-reach + 2, reach - 2]) buttress(face, along, 4, 77, 2.4, [12, 40, 65])
       if (reach > 11) buttress(face, 0, 3.6, 77, 2.4, [12, 40, 65])
       for (const along of reach > 11 ? [-7.5, 7.5] : [0]) {
@@ -282,7 +282,7 @@ function buildTemple() {
     }
   }
   for (const [x, z, height] of [
-    [56, 92, 52], [-58, 88, 60], [-74, 62, 38], [74, 30, 46], [-70, 8, 34], [80, -14, 36],
+    [56, 92, 52], [-58, 88, 60], [-74, 62, 38], [82, 18, 46], [-70, 8, 34], [80, -14, 36],
     [-60, -96, 54], [54, -98, 44], [88, -60, 40], [-92, -34, 44],
   ]) spruce(x, z, height)
   for (let i = 0; i < 64; i++) {
