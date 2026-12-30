@@ -47,7 +47,7 @@ jobs:
       # Publish the API project only. Publishing the whole solution would put the test
       # project's files in the same folder.
       - name: dotnet publish
-        run: dotnet publish src/Bingo.Api --configuration Release --output ${{ runner.temp }}/myapp
+        run: dotnet publish src/Bingo.Api --configuration Release --output ${{ runner.temp }}/myapp -p:SourceRevisionId=${{ github.sha }}
 
       - name: Check the published app includes the web app
         run: test -f ${{ runner.temp }}/myapp/wwwroot/index.html && test -f ${{ runner.temp }}/myapp/goals.json
@@ -93,3 +93,19 @@ jobs:
           # for here; a second one only lengthens the outage.
           clean: true
           startup-command: 'dotnet Bingo.Api.dll'
+
+      # The upload is trusted to restart the app. This proves it did: the site has to answer with
+      # this commit as its running build, or the job fails and says so.
+      - name: Check the new build is running
+        run: |
+          for attempt in $(seq 1 40); do
+            running=$(curl --silent --max-time 20 https://bingo.springcreekward.org/api/version || true)
+            if echo "$running" | grep --quiet "${{ github.sha }}"; then
+              echo "Running: $running"
+              exit 0
+            fi
+            echo "Attempt $attempt: not yet (${running:-no answer})"
+            sleep 15
+          done
+          echo "::error::The site is not running commit ${{ github.sha }} ten minutes after the deploy. Restart the App Service; if that fixes it, the deploy step needs 'restart: true' again."
+          exit 1
