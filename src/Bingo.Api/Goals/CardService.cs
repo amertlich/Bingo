@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bingo.Api.Auth;
 using Bingo.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +10,12 @@ namespace Bingo.Api.Goals;
 /// </summary>
 public sealed record CellView(string? GoalId, bool Done, int[] FinishedBy);
 
+/// <summary>Signature is how a message is signed when the writer includes their name: "Marta J."</summary>
 public sealed record MemberView(
     int Id,
     string FirstName,
     string LastName,
+    string Signature,
     Dictionary<string, GoalProgress> Progress,
     CellView[] Cells,
     int DoneCount,
@@ -102,16 +103,12 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
             .Where(m => m.GoalId == goalId)
             .OrderByDescending(m => m.Id)
             .Take(MaxPublicMessages)
-            .Select(m => new { m.Id, m.Text, m.ShowName, m.Person.FirstName, m.Person.LastName })
+            .Select(m => new { m.Id, m.Text, m.ShowName, m.Person.FirstName, m.Person.LastName, m.Person.AddedInApp })
             .ToListAsync(ct);
         return new PublicMessages(withNames, rows
-            .Select(m => new PublicMessage(m.Id, m.Text, withNames && m.ShowName ? ShortName(m.FirstName, m.LastName) : null))
+            .Select(m => new PublicMessage(m.Id, m.Text, withNames && m.ShowName ? ShownName.Signature(m.FirstName, m.LastName, m.AddedInApp) : null))
             .ToArray());
     }
-
-    /// <summary>"Marta Jensen" as "Marta J."</summary>
-    public static string ShortName(string firstName, string lastName) =>
-        lastName.Length == 0 ? firstName : $"{firstName} {StringInfo.GetNextTextElement(lastName)}.";
 
     public async Task<WardStats> GetWardStatsAsync(CancellationToken ct = default)
     {
@@ -168,6 +165,7 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
         var personal = card.Goals.Where(g => !g.ForHousehold).ToArray();
         var shared = Scoring.EvaluateAll(card.Goals.Where(g => g.ForHousehold), household.Progress);
 
+        var firstNames = ShownName.FirstNames(household.People);
         var members = household.People
             .OrderBy(p => p.Id)
             .Select(p =>
@@ -176,7 +174,7 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
                 var progress = Scoring.EvaluateAll(personal, p.Progress);
                 foreach (var (goalId, tally) in shared) progress[goalId] = tally;
                 var cells = Cells(today, id => progress[id].Done, _ => []);
-                return new MemberView(p.Id, p.FirstName, p.LastName, progress, cells,
+                return new MemberView(p.Id, firstNames[p.Id], p.LastName, ShownName.Signature(p.FirstName, p.LastName, p.AddedInApp), progress, cells,
                     cells.Count(Counts), Scoring.BingoLines(cells.Select(c => c.Done).ToArray()),
                     p.Messages.OrderByDescending(m => m.Id).Select(m => new MessageView(m.Id, m.GoalId, m.Text, m.ShowName)).ToArray());
             })

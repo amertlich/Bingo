@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using Bingo.Api.Auth;
+using Bingo.Api.Data;
 using Bingo.Api.Endpoints;
 using Bingo.Api.Goals;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bingo.Api.Tests;
@@ -323,6 +325,61 @@ public class ApiTests : IAsyncLifetime
         Assert.Equal(0, household.Members.Single(m => m.Id == marta).Progress["acts"].Count);
         Assert.Empty((await client.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages"))!.Messages);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/goals/temple/messages")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Middle_names_are_kept_for_signing_in_but_not_shown()
+    {
+        var marta = await _app.PersonIdAsync("Marta");
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
+            await db.People.Where(p => p.Id == marta).ExecuteUpdateAsync(s => s.SetProperty(p => p.FirstName, "Marta Ann"));
+        }
+
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=ann%20jensen");
+        Assert.Equal("Marta Jensen", found!.Single(e => e.Kind == "person").Name);
+
+        var client = await _app.SignedInAsAsync("Marta Ann", "0385");
+        Assert.DoesNotContain("Ann", await client.GetStringAsync("/api/session"));
+        var household = await BingoApp.ReadHouseholdAsync(
+            await client.PostAsJsonAsync($"/api/people/{marta}/messages/acts", new { text = "Raked leaves", showName = true }));
+        var member = household.Members.Single(m => m.Id == marta);
+        Assert.Equal(("Marta", "Marta J."), (member.FirstName, member.Signature));
+        Assert.Equal("Marta J.", (await client.GetFromJsonAsync<PublicMessages>("/api/goals/acts/messages"))!.Messages.Single().Name);
+    }
+
+    [Fact]
+    public async Task A_search_tells_namesakes_in_a_household_apart_even_when_it_finds_only_one()
+    {
+        var (sam, marta) = (await _app.PersonIdAsync("Sam"), await _app.PersonIdAsync("Marta"));
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
+            await db.People.Where(p => p.Id == sam).ExecuteUpdateAsync(s => s.SetProperty(p => p.FirstName, "John Mark"));
+            await db.People.Where(p => p.Id == marta).ExecuteUpdateAsync(s => s.SetProperty(p => p.FirstName, "John Paul"));
+        }
+
+        var found = await _app.CreateClient().GetFromJsonAsync<DirectoryEntry[]>("/api/directory?q=paul%20jensen");
+        Assert.Equal("John Paul Jensen", found!.Single(e => e.Kind == "person").Name);
+    }
+
+    [Theory]
+    [InlineData("Marta", false, "Marta")]
+    [InlineData("Marta Ann Louise", false, "Marta")]
+    [InlineData("J. Reuben Alan", false, "J. Reuben")]
+    [InlineData("J", false, "J")]
+    [InlineData("Mary Ann", true, "Mary Ann")]
+    public void A_first_name_is_shown_without_middle_names(string stored, bool addedInApp, string shown) =>
+        Assert.Equal(shown, ShownName.First(stored, addedInApp));
+
+    [Fact]
+    public void People_in_a_household_who_would_look_the_same_keep_their_middle_names()
+    {
+        Person Someone(int id, int household, string first) =>
+            new() { Id = id, HouseholdId = household, FirstName = first, LastName = "Jensen", PinHash = "" };
+        var names = ShownName.FirstNames([Someone(1, 1, "John Paul"), Someone(2, 1, "John Mark"), Someone(3, 1, "Ruth Ann"), Someone(4, 2, "John Lee")]);
+        Assert.Equal(["John Paul", "John Mark", "Ruth", "John"], [names[1], names[2], names[3], names[4]]);
     }
 
     [Fact]

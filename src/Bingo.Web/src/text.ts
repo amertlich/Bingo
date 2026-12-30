@@ -1,9 +1,3 @@
-/** "Marta Jensen" as "Marta J.", the way the server signs a message with a name on it. */
-export function shortName(firstName: string, lastName: string) {
-  const [initial] = lastName
-  return initial ? `${firstName} ${initial}.` : firstName
-}
-
 export function bingoText(count: number) {
   return count === 0 ? 'no bingo yet' : count === 1 ? '1 bingo' : `${count} bingos`
 }

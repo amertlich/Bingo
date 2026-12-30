@@ -81,7 +81,8 @@ The icon a phone shows when the site is saved to the home screen is
 ## Messages on lanterns
 
 When someone adds an act of service they can say what it was, in up to 200 characters. On the home
-page, tapping the 1000 acts of service card opens a night sky of lanterns that carry those messages.
+page, the 1000 acts of service card opens a night sky of lanterns that carry those messages. So does
+tapping that space on the ward card twice, or the button in its details.
 It is drawn with WebGL (three.js, in `src/Bingo.Web/src/lanterns`), and the same messages can be read
 as a list, which is also what a browser without WebGL shows.
 
@@ -96,6 +97,9 @@ as a list, which is also what a browser without WebGL shows.
   enter the six-digit creation code (`Bingo__HouseholdCreationCode`, described under "Signing in").
   This cannot be undone, and the act stays counted. Everyone who has the code can do this. With no
   code set, the taps do nothing.
+
+The lanterns hang newest first when there is a message that device has not shown yet, and in a new random
+order on each visit after that. The list is always newest first.
 
 There are five lantern designs, each in a few colors, mixed through the sky. They are listed at the
 bottom of `src/Bingo.Web/src/lanterns/designs.ts`; take one off that list to stop using it.
@@ -156,6 +160,10 @@ People find their card by entering their first and last name, in either order, t
 search answers a full name only, so it never lists people the visitor did not already know. A person's PIN opens
 their card and their household's card; a household PIN opens the household card only. Anyone
 signed in to a household can mark progress for its members and add someone the list missed.
+
+The site shows first names without middle names ("Marta", not "Marta Ann"), though the ward list's full
+names are kept and still work for signing in. Two people in a household who share a first name are
+shown with their middle names, and anyone added on the site is shown as they were typed.
 
 PINs are stored hashed, and repeated wrong PINs lock a name for a while. Changing a PIN asks for
 the current one and signs out every other device that used the old PIN.

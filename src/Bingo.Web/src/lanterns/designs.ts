@@ -15,7 +15,7 @@ export interface Palette {
 }
 
 /**
- * One kind of lantern. All of them face +z, are centered near the origin and fit in about 2.3 across
+ * One kind of lantern. All of them face +z, are centered near the origin and fit in about 2 across
  * by 3 high, so the view needs to know nothing about which one it is looking at.
  */
 export interface Design {
@@ -232,8 +232,15 @@ function lotus(): Design {
   }
 }
 
+/** The same lantern at another size, for one whose roof or petals make it wider than the rest. */
+function sized(design: Design, size: number): Design {
+  design.geometry.scale(size, size, size)
+  const { page: { w, h, y }, span: [bottom, top] } = design
+  return { ...design, page: { w: w * size, h: h * size, y: y * size }, span: [bottom * size, top * size], ribs: design.ribs / size }
+}
+
 /**
  * Every design in the sky, handed out in turn so that neighbors differ. To drop one, take it off this
  * list; to add one, write a function like those above.
  */
-export const createDesigns = (): Design[] => [sky(), round(), palace(), lotus(), column()]
+export const createDesigns = (): Design[] => [sky(), sized(round(), 0.88), sized(palace(), 0.86), sized(lotus(), 0.84), column()]

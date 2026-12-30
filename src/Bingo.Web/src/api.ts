@@ -84,6 +84,8 @@ export interface Member {
   id: number
   firstName: string
   lastName: string
+  /** How a message is signed when the writer includes their name: "Marta J." */
+  signature: string
   progress: Record<string, GoalProgress>
   cells: Cell[]
   doneCount: number
