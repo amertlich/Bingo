@@ -98,6 +98,9 @@ as a list, which is also what a browser without WebGL shows.
   This cannot be undone, and the act stays counted. Everyone who has the code can do this. With no
   code set, the taps do nothing.
 
+The lanterns hang newest first when there is a message that device has not shown yet, and in a new random
+order on each visit after that. The list is always newest first.
+
 There are five lantern designs, each in a few colors, mixed through the sky. They are listed at the
 bottom of `src/Bingo.Web/src/lanterns/designs.ts`; take one off that list to stop using it.
 The Logan Utah Temple on the hill behind them is a 3D model built in `temple.ts`, in the same folder,

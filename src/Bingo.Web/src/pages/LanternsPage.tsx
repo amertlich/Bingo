@@ -5,6 +5,7 @@ import type { PublicMessage, PublicMessages } from '../api'
 import { useApp } from '../appState'
 import { BackIcon, CloseIcon } from '../components/icons'
 import TakedownSheet from '../components/TakedownSheet'
+import { hangingOrder } from '../lanterns/order'
 import { createLanternScene } from '../lanterns/scene'
 import type { LanternScene } from '../lanterns/scene'
 import { savedTemple, saveTemple } from '../lanterns/templeChoice'
@@ -21,6 +22,7 @@ export default function LanternsPage() {
   const { goalId } = useParams()
   const { card, session } = useApp()
   const goal = card.goals.find((g) => g.id === goalId && g.messages)
+  /** The messages in the order their lanterns hang. */
   const [found, setFound] = useState<PublicMessages | null>(null)
   const [removing, setRemoving] = useState<PublicMessage | null>(null)
   /** Where the sky opens. After a message is taken down, that is where it was. */
@@ -39,7 +41,7 @@ export default function LanternsPage() {
     // The lanterns are drawn once, so the lettering has to be loaded before they are.
     const lettering = Promise.all([document.fonts.load('700 40px Lato'), document.fonts.load('400 40px Lato')]).catch(() => undefined)
     Promise.all([api.messages(id), lettering])
-      .then(([answer]) => { if (!canceled) setFound(answer) })
+      .then(([answer]) => { if (!canceled) setFound({ ...answer, messages: hangingOrder(id, answer.messages) }) })
       .catch(() => { if (!canceled) setFailed(true) })
     return () => { canceled = true }
   }, [id])
@@ -118,7 +120,8 @@ export default function LanternsPage() {
           <div className="lantern-list">
             <h1>{goal.title}</h1>
             <ul>
-              {messages.map((message) => (
+              {/* However the lanterns hang, a list is easier to follow newest first. */}
+              {[...messages].sort((a, b) => b.id - a.id).map((message) => (
                 <li key={message.id} onClick={(e) => tapInList(message, e.timeStamp)}>
                   <p>{message.text}</p>
                   {showNames && <p className="lantern-by">{message.name ?? 'Anonymous'}</p>}
