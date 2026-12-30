@@ -20,6 +20,7 @@ Directory.CreateDirectory(dataDirectory);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(GoalCatalog.Load(Path.Combine(builder.Environment.ContentRootPath, "goals.json")));
 builder.Services.AddSingleton<PinService>();
+builder.Services.AddSingleton<HouseholdCreation>();
 builder.Services.AddScoped<CardService>();
 builder.Services.AddScoped<CsvImporter>();
 
@@ -58,9 +59,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     foreach (var converter in GoalCatalog.JsonOptions.Converters) options.SerializerOptions.Converters.Add(converter);
 });
 
-// Slows down anyone walking the name search or guessing PINs across many names.
-// The per-name lockout in PinService is the stronger guard for a single card.
-var searchesPerMinute = builder.Configuration.GetValue("Bingo:SearchesPerMinute", 600);
+// Per-address limits on the name search and on signing in.
+var searchesPerMinute = builder.Configuration.GetValue("Bingo:SearchesPerMinute", 60);
 var signInsPerMinute = builder.Configuration.GetValue("Bingo:SignInsPerMinute", 120);
 builder.Services.AddRateLimiter(options =>
 {
@@ -96,9 +96,11 @@ using (var scope = app.Services.CreateScope())
 }
 
 // App Service's Linux images can add this middleware themselves (ASPNETCORE_FORWARDEDHEADERS_ENABLED).
-// It must run once only: a second pass would take a caller-supplied X-Forwarded-For entry as the
-// address, and the per-address limits could then be dodged by changing that header.
+// It must run once only, or the caller's address is read wrongly.
 if (!app.Configuration.GetValue("ForwardedHeaders_Enabled", false)) app.UseForwardedHeaders();
+if (app.Services.GetRequiredService<HouseholdCreation>().IsMisconfigured)
+    app.Logger.LogWarning("Bingo:HouseholdCreationCode is set but is not six digits, so creating households is turned off.");
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRateLimiter();

@@ -9,18 +9,16 @@ namespace Bingo.Api.Auth;
 public enum PinCheck { Ok, Wrong, Locked }
 
 /// <summary>
-/// PINs are four digits, so the hash alone cannot protect them: there are only 10,000 to try.
-/// The lockout is what keeps cards private, and it is stored on the row so a restart does not clear it.
+/// Hashes and checks PINs. Failed attempts and the lock they lead to are stored on the row,
+/// so a restart does not clear them.
 /// </summary>
 public sealed partial class PinService(TimeProvider clock)
 {
     public const int MaxAttempts = 5;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
-    // A four-digit PIN has 10,000 possible values, so no amount of hashing work keeps a stolen
-    // database safe: trying them all takes minutes at most. The default 100,000 rounds bought nothing
-    // but a slow import (a whole ward took minutes on a small server), so this uses 10,000.
-    // Hashes made with more rounds still verify.
+    // The round count is set here so that importing a whole ward stays quick on a small server.
+    // Hashes made with a different count still verify.
     private static readonly PasswordHasher<object> Hasher =
         new(Options.Create(new PasswordHasherOptions { IterationCount = 10_000 }));
     private static readonly object HashUser = new();
@@ -40,8 +38,8 @@ public sealed partial class PinService(TimeProvider clock)
 
     /// <summary>
     /// Checks a PIN against one row. The attempt is counted before the PIN is looked at, in a single
-    /// UPDATE that only succeeds while the row is not locked. Guesses sent at the same moment
-    /// therefore cannot each see "no attempts yet": the database lets five through and refuses the rest.
+    /// UPDATE that only succeeds while the row is not locked, so attempts that arrive together are
+    /// each counted.
     /// </summary>
     private async Task<PinCheck> CheckAsync<T>(DbSet<T> rows, int id, string pin, CancellationToken ct)
         where T : class, IPinHolder

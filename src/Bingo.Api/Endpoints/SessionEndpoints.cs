@@ -9,6 +9,7 @@ namespace Bingo.Api.Endpoints;
 public sealed record SignInRequest(string? Kind, int Id, string? Pin);
 public sealed record ChangePinRequest(string? CurrentPin, string? Pin);
 public sealed record SessionInfo(string Kind, int HouseholdId, int? PersonId, string DisplayName);
+public sealed record CreateHouseholdRequest(string? CreationCode, string? HouseholdName, string? HouseholdPin, string? FirstName, string? LastName, string? Pin);
 
 public static class SessionEndpoints
 {
@@ -47,6 +48,48 @@ public static class SessionEndpoints
             return Results.Ok(new SessionInfo(user.Kind, user.HouseholdId, user.PersonId, displayName));
         }).RequireRateLimiting(RateLimits.SignIn);
 
+        // For someone the ward list missed entirely: with the creation code they set up a household,
+        // themselves as its first person, and both PINs, and are signed in as that person.
+        api.MapPost("/households", async (
+            CreateHouseholdRequest request, BingoDb db, HouseholdCreation creation, TimeProvider clock, HttpContext http, CancellationToken ct) =>
+        {
+            if (!creation.Enabled) return Results.NotFound();
+
+            var check = creation.Check(request.CreationCode, http.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+            if (check == CreationCodeCheck.Paused)
+                return Results.Json(new { error = "paused", message = "Too many wrong codes. Try again in a few minutes." }, statusCode: StatusCodes.Status429TooManyRequests);
+            if (check == CreationCodeCheck.Wrong)
+                return Results.Json(new { error = "wrong_code", message = "That creation code isn't right." }, statusCode: StatusCodes.Status403Forbidden);
+
+            var householdName = (request.HouseholdName ?? "").Trim();
+            var firstName = (request.FirstName ?? "").Trim();
+            var lastName = (request.LastName ?? "").Trim();
+            if (householdName.Length is 0 or > 100) return Invalid("Enter a name for the household.");
+            if (firstName.Length is 0 or > 50) return Invalid("Enter your first name.");
+            if (lastName.Length is 0 or > 50) return Invalid("Enter your last name.");
+            if (!PinService.IsValidPin(request.HouseholdPin) || !PinService.IsValidPin(request.Pin)) return Invalid("A PIN is four digits.");
+
+            if (await db.Households.AnyAsync(h => h.Name == householdName, ct))
+                return Invalid("A household with that name already exists. Someone in it can add you from the household card.");
+
+            var household = new Household { Name = householdName, PinHash = PinService.Hash(request.HouseholdPin!), CreatedInApp = true };
+            var person = new Person
+            {
+                FirstName = firstName,
+                LastName = lastName,
+                PinHash = PinService.Hash(request.Pin!),
+                AddedInApp = true,
+                CreatedUtc = clock.GetUtcNow().UtcDateTime,
+            };
+            household.People.Add(person);
+            db.Households.Add(household);
+            await db.SaveChangesAsync(ct);
+
+            var user = new SessionUser(SessionUser.PersonKind, household.Id, person.Id, person.PinVersion);
+            await SignInAsync(http, user);
+            return Results.Ok(new SessionInfo(user.Kind, user.HouseholdId, user.PersonId, $"{firstName} {lastName}"));
+        }).RequireRateLimiting(RateLimits.SignIn);
+
         api.MapGet("/session", async (HttpContext http, BingoDb db, CancellationToken ct) =>
         {
             // "Nobody is signed in" is a normal answer for a page load, not an error: 204, no body.
@@ -61,8 +104,7 @@ public static class SessionEndpoints
         });
 
         // A person changes their own PIN; a household session changes the household's.
-        // Being signed in is not enough: the current PIN is asked for again, so a device left signed in
-        // cannot be used to take a card over. Changing the PIN signs out every other device.
+        // The current PIN is asked for again, and changing it signs out every other device.
         api.MapPut("/pin", async (ChangePinRequest request, HttpContext http, BingoDb db, PinService pins, CancellationToken ct) =>
         {
             var user = SessionUser.From(http.User)!;
@@ -128,9 +170,11 @@ public static class SessionEndpoints
         http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, user.ToPrincipal(),
             new AuthenticationProperties { IsPersistent = true });
 
-    // The same answer whether the name or the PIN was wrong, so the response gives nothing away.
+    // The same answer whether the name or the PIN was wrong.
     private static IResult WrongPin() =>
         Results.Json(new { error = "wrong_pin", message = "That PIN doesn't match." }, statusCode: StatusCodes.Status401Unauthorized);
+
+    private static IResult Invalid(string message) => Results.BadRequest(new { error = "invalid", message });
 
     private static IResult WrongCurrentPin() =>
         Results.BadRequest(new { error = "wrong_pin", message = "That isn't the current PIN." });

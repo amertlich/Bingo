@@ -86,7 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       setProgress: (who, goalId, change) =>
         guard(() => (who === 'household' ? api.setHouseholdProgress(goalId, change) : api.setProgress(who, goalId, change))),
-      addMember: (firstName, pin) => guard(() => api.addMember(firstName, pin)),
+      addMember: (firstName, lastName, pin) => guard(() => api.addMember(firstName, lastName, pin)),
       clearError: () => setError(null),
     }
   }, [card, session, household, error, guard])

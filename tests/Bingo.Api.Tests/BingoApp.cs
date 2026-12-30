@@ -56,6 +56,15 @@ public sealed class BingoApp : WebApplicationFactory<Program>
         return this;
     }
 
+    private string? _creationCode;
+
+    /// <summary>Turns on creating households, with this as the creation code.</summary>
+    public BingoApp WithCreationCode(string code)
+    {
+        _creationCode = code;
+        return this;
+    }
+
     public BingoApp()
     {
         // The session cookie is Secure outside development, so talk to the app over https.
@@ -68,6 +77,7 @@ public sealed class BingoApp : WebApplicationFactory<Program>
         builder.UseSetting("Bingo:DataDirectory", _dataDirectory);
         builder.UseSetting("Bingo:SearchesPerMinute", "100000");
         builder.UseSetting("Bingo:SignInsPerMinute", "100000");
+        if (_creationCode is not null) builder.UseSetting("Bingo:HouseholdCreationCode", _creationCode);
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();
