@@ -18,7 +18,8 @@ export default function HomePage() {
 
   const cardLink = session ? (session.kind === 'person' ? '/card' : '/household') : '/signin'
   const picked = card.goals.find((g) => g.id === pickedId)
-  const total = stats?.totalHouseholds ?? 0
+  // The busiest space sets the scale for the tint. The size of the ward list is never shown or sent.
+  const most = Math.max(1, ...(stats?.cellHouseholdsDone ?? []))
   // Counted by cell, not by goal: after a space closes, a household may have filled it with either
   // the original goal or its replacement.
   const householdsDone = (goal: Goal) => stats?.cellHouseholdsDone[card.grid.indexOf(goal.id)] ?? 0
@@ -55,11 +56,11 @@ export default function HomePage() {
               cell={(goal) => {
                 const done = householdsDone(goal)
                 // Sequential tint: more households finished, deeper blue. The number carries the same fact.
-                const share = total > 0 ? done / total : 0
+                const share = done / most
                 return {
                   className: goal.id === pickedId ? 'is-selected' : '',
                   background: `rgba(30, 108, 147, ${(0.06 + 0.3 * share).toFixed(3)})`,
-                  ariaLabel: `${goal.title}: ${done} of ${total} households`,
+                  ariaLabel: `${goal.title}: ${households(done)}`,
                   footer: stats ? <span className="cell-tally">{done}</span> : null,
                   onClick: () => setPickedId(goal.id),
                 }
@@ -77,7 +78,7 @@ export default function HomePage() {
               {stats && picked.status !== 'upcoming' && (
                 <div className="selected-tally">
                   <span className="big-number">{householdsDone(picked)}</span>
-                  <span className="muted">of {total} households have finished this space</span>
+                  <span className="muted">{householdsDone(picked) === 1 ? 'household has' : 'households have'} finished this space</span>
                 </div>
               )}
               <Link className="text-link" to={cardLink}>Open my card to mark it</Link>
@@ -90,7 +91,7 @@ export default function HomePage() {
             <h2 className="stats-head">How the ward is doing</h2>
 
             <div className="tiles">
-              <Tile value={stats.householdsTakingPart} label="Households taking part" detail={`of ${stats.totalHouseholds} in the ward`} />
+              <Tile value={stats.householdsTakingPart} label="Households taking part" detail="with something marked on a card" />
               <Tile value={stats.spacesFinished} label="Spaces finished" detail="across every household" />
               <Tile value={stats.bingos} label="Bingos" detail="five in a row, any direction" />
               {[...totals].map(([label, value]) => (
@@ -135,6 +136,8 @@ export default function HomePage() {
     </div>
   )
 }
+
+const households = (count: number) => `${count} ${count === 1 ? 'household' : 'households'}`
 
 function Tile({ value, label, detail }: { value: number; label: string; detail: string }) {
   return (

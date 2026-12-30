@@ -27,8 +27,12 @@ public class ApiTests : IAsyncLifetime
         Assert.Contains(card.Goals, g => g.Id == "bom" && g.Kind == GoalKind.Checklist);
 
         var stats = await client.GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
-        Assert.Equal(2, stats!.TotalHouseholds);
-        Assert.Equal(0, stats.HouseholdsTakingPart);
+        Assert.Equal(0, stats!.HouseholdsTakingPart);
+
+        // The size of the ward list is not public: the totals say how many households have done
+        // something, never out of how many.
+        var json = await client.GetStringAsync("/api/stats");
+        Assert.DoesNotContain("totalHouseholds", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -390,7 +394,6 @@ public class ApiTests : IAsyncLifetime
     public async Task Importing_the_same_list_again_adds_nothing()
     {
         await _app.SeedAsync();
-        var stats = await _app.CreateClient().GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
-        Assert.Equal(2, stats!.TotalHouseholds);
+        Assert.Equal(2, await _app.HouseholdCountAsync());
     }
 }

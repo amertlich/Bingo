@@ -73,7 +73,6 @@ export interface GoalStats {
 }
 
 export interface WardStats {
-  totalHouseholds: number
   householdsTakingPart: number
   spacesFinished: number
   bingos: number
