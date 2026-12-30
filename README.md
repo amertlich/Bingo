@@ -60,8 +60,11 @@ also at the top, is the ward's theme for the year: the free space in the middle 
 it. Remove it and the square reads "Free space".
 
 There is a surprise in the middle square: tap it twice quickly and sunlight bursts out of it while BINGO
-turns to a gold JESUS, then the card goes back to normal. It is drawn with WebGL in
+turns to a gold JESUS and a choir sings "Hallelujah", then the card goes back to normal. It is drawn with WebGL in
 `src/Bingo.Web/src/components/sunburst.ts`; a browser without WebGL shows nothing.
+The choir is computer-made, by `src/Bingo.Web/choir/make-choir.py`; to use a real recording instead, replace
+`src/Bingo.Web/src/components/hallelujah.mp3` with one whose first note falls one second in. A phone on
+silent stays silent.
 
 To release a new space, replace a `null` in the grid with a goal id and add the goal; give it an
 `opens` date to announce it ahead of time.
