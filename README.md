@@ -1,7 +1,7 @@
 # Spring Creek Ward Bingo
 
 A bingo card for the ward, hosted at bingo.springcreekward.org. Everyone has a card, each
-household shares one, and the home page shows anonymous ward totals.
+household shares one, and the home page shows anonymous ward totals and the messages people choose to share.
 
 - `src/Bingo.Api` — ASP.NET Core API with a SQLite database. In production it also serves the built web app.
 - `src/Bingo.Web` — React and TypeScript front end (Vite).
@@ -53,6 +53,7 @@ A goal can also carry these optional settings:
 | `"closes": "2027-10-01"` | The last day the space can be marked. After it, what was marked stays and nothing can change. |
 | `"replacedBy": "other-goal"` | After the closing date, a card that did not finish the space gets the other goal in its place. A card that did finish keeps the original. The other goal is listed under `goals` but not placed on the grid. |
 | `"total": "Temple visits"` | Adds the goal's count to a figure with that label on the home page. Goals sharing a label are summed. |
+| `"messages": true` | On a counter kept for each person, lets people write a few words about each one they add. See "Messages on lanterns". |
 
 Dates are whole days in the ward's time zone, set by `timeZone` at the top of the file. `theme`,
 also at the top, is the ward's theme for the year: the free space in the middle of the card shows
@@ -76,6 +77,21 @@ so an old link may show the old picture.
 The icon a phone shows when the site is saved to the home screen is
 `public/apple-touch-icon.png`, the same small bingo card. Its source is
 `share-image/touch-icon.html`, at 180x180.
+
+## Messages on lanterns
+
+When someone adds an act of service they can say what it was, in up to 200 characters. On the home
+page, tapping the 1000 acts of service card opens a night sky of lanterns that carry those messages.
+It is drawn with WebGL (three.js, in `src/Bingo.Web/src/lanterns`), and the same messages can be read
+as a list, which is also what a browser without WebGL shows.
+
+- **Anyone can read the messages**, signed in or not. They go up at once, with no review first.
+- A message is anonymous unless its writer ticks the box to include their name. The name is shown
+  as "Marta J.", because the sign-in search takes full names and the site never lists them. The
+  person's own household can always see which messages are theirs.
+- Anyone in a household can remove that household's messages. The act stays counted.
+- There is no page for removing another household's message. To take one down, delete its row from
+  the `Messages` table in the database.
 
 ## How progress is stored
 

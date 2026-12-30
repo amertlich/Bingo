@@ -8,7 +8,8 @@ namespace Bingo.Api.Endpoints;
 /// <summary>One result of the name search. Detail is the household a person belongs to, to tell namesakes apart.</summary>
 public sealed record DirectoryEntry(string Kind, int Id, string Name, string? Detail = null);
 
-/// <summary>What anyone can see without signing in: the card, anonymous ward totals, and the name search.</summary>
+/// <summary>What anyone can see without signing in: the card, anonymous ward totals, the messages people
+/// chose to write, and the name search.</summary>
 public static class PublicEndpoints
 {
     public const int MaxSearchLength = 100;
@@ -23,6 +24,10 @@ public static class PublicEndpoints
         api.MapGet("/card", (CardService cards) => cards.GetCard());
 
         api.MapGet("/stats", (CardService cards, CancellationToken ct) => cards.GetWardStatsAsync(ct));
+
+        // What people wrote about a goal that takes messages, for the lanterns.
+        api.MapGet("/goals/{goalId}/messages", async (string goalId, GoalCatalog catalog, CardService cards, CancellationToken ct) =>
+            catalog.Find(goalId) is { Messages: true } ? Results.Ok(await cards.GetMessagesAsync(goalId, ct)) : Results.NotFound());
 
         // Says which build the running app is, so a deploy can be confirmed from outside.
         api.MapGet("/version", () => new { version = RunningVersion });

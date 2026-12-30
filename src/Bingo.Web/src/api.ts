@@ -20,6 +20,8 @@ export interface Goal {
   replacedBy: string | null
   /** Goals sharing a label here are summed into one figure on the home page. */
   total: string | null
+  /** People can write a few words about each one they add, which the ward reads on lanterns. */
+  messages: boolean
   status: 'upcoming' | 'open' | 'closed'
 }
 
@@ -57,6 +59,20 @@ export interface GoalProgress {
   items: string[]
 }
 
+/** What someone wrote about one act, as their own household sees it. */
+export interface Message {
+  id: number
+  goalId: string
+  text: string
+  showName: boolean
+}
+
+/** A message as anyone sees it. The name is null when its writer stayed anonymous. */
+export interface PublicMessage {
+  text: string
+  name: string | null
+}
+
 export interface Member {
   id: number
   firstName: string
@@ -65,6 +81,8 @@ export interface Member {
   cells: Cell[]
   doneCount: number
   bingoLines: number[][]
+  /** Newest first. */
+  messages: Message[]
 }
 
 export interface Household {
@@ -164,6 +182,12 @@ export const api = {
     request<Household>('PUT', `/people/${personId}/progress/${encodeURIComponent(goalId)}`, change),
   setHouseholdProgress: (goalId: string, change: ProgressChange) =>
     request<Household>('PUT', `/household/progress/${encodeURIComponent(goalId)}`, change),
+  messages: (goalId: string) => request<PublicMessage[]>('GET', `/goals/${encodeURIComponent(goalId)}/messages`),
+  /** Adds one to the count along with the words about it. */
+  addMessage: (personId: number, goalId: string, text: string, showName: boolean) =>
+    request<Household>('POST', `/people/${personId}/messages/${encodeURIComponent(goalId)}`, { text, showName }),
+  removeMessage: (personId: number, messageId: number) =>
+    request<Household>('DELETE', `/people/${personId}/messages/${messageId}`),
   addMember: (firstName: string, lastName: string, pin: string) =>
     request<Household>('POST', '/household/members', { firstName, lastName, pin }),
 }

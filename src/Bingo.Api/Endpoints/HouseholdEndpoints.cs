@@ -7,12 +7,14 @@ namespace Bingo.Api.Endpoints;
 
 /// <summary>Item is for checklists, Done for checks and checklist items, Delta for counters.</summary>
 public sealed record ProgressRequest(string? Item, bool? Done, int? Delta);
+public sealed record MessageRequest(string? Text, bool ShowName);
 public sealed record AddMemberRequest(string? FirstName, string? LastName, string? Pin);
 
 public static class HouseholdEndpoints
 {
     public const int MaxMembers = 20;
     public const int MaxCount = 100_000;
+    public const int MaxMessages = 200;
 
     public static void MapHouseholdEndpoints(this IEndpointRouteBuilder api)
     {
@@ -41,6 +43,46 @@ public static class HouseholdEndpoints
 
             var refusal = await WriteAsync(db, catalog, clock, goal, request, "Progress", "PersonId", personId, ct);
             return refusal ?? Results.Ok(await cards.GetHouseholdAsync(user.HouseholdId, ct));
+        });
+
+        // Adds one to a counter together with a few words about it. The two are saved as one, so
+        // there is never a message without its act or a second act from trying again.
+        group.MapPost("/people/{personId:int}/messages/{goalId}", async (
+            int personId, string goalId, MessageRequest request,
+            HttpContext http, BingoDb db, GoalCatalog catalog, CardService cards, TimeProvider clock, CancellationToken ct) =>
+        {
+            var user = SessionUser.From(http.User)!;
+            var inHousehold = await db.People.AnyAsync(p => p.Id == personId && p.HouseholdId == user.HouseholdId, ct);
+            if (!inHousehold || catalog.Find(goalId) is not { Messages: true } goal) return Results.NotFound();
+
+            var text = Tidy(request.Text);
+            if (text.Length == 0) return Bad("Write a few words about what was done.");
+            if (text.Length > GoalMessage.MaxLength) return Bad($"A message can be up to {GoalMessage.MaxLength} characters.");
+            if (await db.Messages.CountAsync(m => m.PersonId == personId && m.GoalId == goalId, ct) >= MaxMessages)
+                return Bad($"One person can write up to {MaxMessages} messages. You can still add acts without one.");
+
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var refusal = await WriteAsync(db, catalog, clock, goal, new ProgressRequest(null, null, 1), "Progress", "PersonId", personId, ct);
+            if (refusal is not null) return refusal;
+            db.Messages.Add(new GoalMessage
+            {
+                PersonId = personId, GoalId = goalId, Text = text, ShowName = request.ShowName, CreatedUtc = clock.GetUtcNow().UtcDateTime,
+            });
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return Results.Ok(await cards.GetHouseholdAsync(user.HouseholdId, ct));
+        });
+
+        // Takes back the words and leaves the act counted. This works even after a space has closed:
+        // people can always withdraw something they wrote.
+        group.MapDelete("/people/{personId:int}/messages/{messageId:int}", async (
+            int personId, int messageId, HttpContext http, BingoDb db, CardService cards, CancellationToken ct) =>
+        {
+            var user = SessionUser.From(http.User)!;
+            var removed = await db.Messages
+                .Where(m => m.Id == messageId && m.PersonId == personId && m.Person.HouseholdId == user.HouseholdId)
+                .ExecuteDeleteAsync(ct);
+            return removed == 0 ? Results.NotFound() : Results.Ok(await cards.GetHouseholdAsync(user.HouseholdId, ct));
         });
 
         // Goals a household does together, such as family home evening: one tally for everyone.
@@ -127,6 +169,8 @@ public static class HouseholdEndpoints
         // Each change is one statement, so the database applies taps that arrive together one after
         // another. Reading the row, changing it here and saving it would let them overwrite each other.
         var now = clock.GetUtcNow().UtcDateTime;
+        // Every message is about something counted, so a count cannot drop below its messages.
+        var least = goal.Messages ? "(SELECT COUNT(*) FROM Messages WHERE PersonId = {0} AND GoalId = {1})" : "0";
         var key = $"{ownerColumn} = {{0}} AND GoalId = {{1}} AND ItemKey = {{2}}";
 #pragma warning disable EF1002 // Only the fixed table and column names are interpolated; every value is a parameter.
         if (goal.Kind == GoalKind.Counter)
@@ -135,7 +179,7 @@ public static class HouseholdEndpoints
                 INSERT INTO {{table}} ({{ownerColumn}}, GoalId, ItemKey, Count, UpdatedUtc)
                 VALUES ({0}, {1}, {2}, MAX(0, MIN({{MaxCount}}, {3})), {4})
                 ON CONFLICT ({{ownerColumn}}, GoalId, ItemKey) DO UPDATE SET
-                    Count = MAX(0, MIN({{MaxCount}}, Count + {3})),
+                    Count = MAX({{least}}, MIN({{MaxCount}}, Count + {3})),
                     UpdatedUtc = excluded.UpdatedUtc
                 """, [ownerId, goal.Id, itemKey, request.Delta!.Value, now], ct);
         }
@@ -157,6 +201,11 @@ public static class HouseholdEndpoints
 #pragma warning restore EF1002
         return null;
     }
+
+    /// <summary>One line of plain text: line breaks, control characters and runs of spaces become single spaces.</summary>
+    private static string Tidy(string? text) => string.Join(' ',
+        new string((text ?? "").Select(c => char.IsControl(c) ? ' ' : c).ToArray())
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static IResult Bad(string message) => Results.BadRequest(new { error = "invalid", message });
 }

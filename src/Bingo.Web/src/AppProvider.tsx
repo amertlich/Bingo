@@ -202,6 +202,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           kind && ((current) => withChange(current, who, goalId, kind, change)),
         )
       },
+      addMessage: (personId, goalId, text, showName) => guard(() => api.addMessage(personId, goalId, text, showName)),
+      removeMessage: (personId, messageId) => guard(() => api.removeMessage(personId, messageId)),
       addMember: (firstName, lastName, pin) => guard(() => api.addMember(firstName, lastName, pin)),
       clearError: () => setError(null),
     }

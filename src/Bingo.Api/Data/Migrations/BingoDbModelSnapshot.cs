@@ -15,12 +15,46 @@ partial class BingoDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230024141_HouseholdCreatedInApp";
+    public override string LastMigrationId => "20261230165541_GoalMessages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("Bingo.Api.Data.GoalMessage", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("CreatedUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("GoalId")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("PersonId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("ShowName")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("GoalId");
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("Messages");
+            });
 
         modelBuilder.Entity("Bingo.Api.Data.Household", b =>
             {
@@ -173,6 +207,17 @@ partial class BingoDbModelSnapshot : ModelSnapshot
                 b.ToTable("Progress");
             });
 
+        modelBuilder.Entity("Bingo.Api.Data.GoalMessage", b =>
+            {
+                b.HasOne("Bingo.Api.Data.Person", "Person")
+                    .WithMany("Messages")
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("Bingo.Api.Data.HouseholdProgress", b =>
             {
                 b.HasOne("Bingo.Api.Data.Household", "Household")
@@ -215,6 +260,8 @@ partial class BingoDbModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Bingo.Api.Data.Person", b =>
             {
+                b.Navigation("Messages");
+
                 b.Navigation("Progress");
             });
 #pragma warning restore 612, 618

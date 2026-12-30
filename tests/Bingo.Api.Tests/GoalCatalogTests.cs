@@ -48,6 +48,17 @@ public class GoalCatalogTests
         Assert.Contains("completeAt", error.Message);
     }
 
+    [Theory]
+    [InlineData(GoalKind.Check, null)]
+    [InlineData(GoalKind.Counter, "household")]
+    public void Only_a_counter_kept_for_each_person_can_have_messages(GoalKind kind, string? scope)
+    {
+        var goal = new GoalDefinition("acts", "", "", "", kind, Scope: scope, Messages: true);
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new GoalCatalog(new CardDefinition(2027, GridWith("acts"), [goal])));
+        Assert.Contains("messages", error.Message);
+    }
+
     [Fact]
     public void A_goal_with_no_dates_is_always_open()
     {

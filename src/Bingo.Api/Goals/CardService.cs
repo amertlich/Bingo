@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bingo.Api.Auth;
 using Bingo.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,14 @@ public sealed record MemberView(
     Dictionary<string, GoalProgress> Progress,
     CellView[] Cells,
     int DoneCount,
-    int[][] BingoLines);
+    int[][] BingoLines,
+    MessageView[] Messages);
+
+/// <summary>A message as its own household sees it, whether or not the ward sees the name.</summary>
+public sealed record MessageView(int Id, string GoalId, string Text, bool ShowName);
+
+/// <summary>A message as anyone sees it. Name is null unless the person asked for it to be shown.</summary>
+public sealed record PublicMessage(string Text, string? Name);
 
 /// <summary>
 /// A household's card. A space is filled for the household as soon as one member finishes it;
@@ -52,7 +60,7 @@ public sealed record WardStats(
 public sealed record GoalView(
     string Id, string Label, string Title, string Description, GoalKind Kind, string[]? Items, string? CompleteWhen,
     int? WardTarget, string? Scope, DateOnly? Opens, DateOnly? Closes, string? ReplacedBy, string? Total, GoalStatus Status,
-    int? CompleteAt = null);
+    int? CompleteAt = null, bool Messages = false);
 
 public sealed record CardView(int Year, string? Theme, string?[] Grid, GoalView[] Goals, bool CanCreateHouseholds = false);
 
@@ -65,15 +73,39 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
         var card = catalog.Card;
         var grid = card.Grid.Select(id => id is null or GoalCatalog.FreeSpace ? id : catalog.Effective(catalog.Find(id)!, false, today).Id).ToArray();
         var goals = card.Goals.Select(g => new GoalView(g.Id, g.Label, g.Title, g.Description, g.Kind, g.Items, g.CompleteWhen,
-            g.WardTarget, g.Scope, g.Opens, g.Closes, g.ReplacedBy, g.Total, GoalCatalog.StatusOf(g, today), g.CompleteAt)).ToArray();
+            g.WardTarget, g.Scope, g.Opens, g.Closes, g.ReplacedBy, g.Total, GoalCatalog.StatusOf(g, today), g.CompleteAt, g.Messages)).ToArray();
         return new CardView(card.Year, card.Theme, grid, goals, creation.Enabled);
     }
 
     public async Task<HouseholdView?> GetHouseholdAsync(int householdId, CancellationToken ct = default)
     {
-        var household = await Households().FirstOrDefaultAsync(h => h.Id == householdId, ct);
+        var household = await Households()
+            .Include(h => h.People).ThenInclude(p => p.Messages)
+            .FirstOrDefaultAsync(h => h.Id == householdId, ct);
         return household is null ? null : Build(household, catalog.Today(clock));
     }
+
+    public const int MaxPublicMessages = 1000;
+
+    /// <summary>
+    /// What people wrote about a goal, newest first. This is public, so it carries no ids or dates,
+    /// and a name only when its owner chose to show it. Even then it is a first name and an initial:
+    /// full names are what the sign-in search takes, and the site never hands those out.
+    /// </summary>
+    public async Task<PublicMessage[]> GetMessagesAsync(string goalId, CancellationToken ct = default)
+    {
+        var rows = await db.Messages.AsNoTracking()
+            .Where(m => m.GoalId == goalId)
+            .OrderByDescending(m => m.Id)
+            .Take(MaxPublicMessages)
+            .Select(m => new { m.Text, m.ShowName, m.Person.FirstName, m.Person.LastName })
+            .ToListAsync(ct);
+        return rows.Select(m => new PublicMessage(m.Text, m.ShowName ? ShortName(m.FirstName, m.LastName) : null)).ToArray();
+    }
+
+    /// <summary>"Marta Jensen" as "Marta J."</summary>
+    public static string ShortName(string firstName, string lastName) =>
+        lastName.Length == 0 ? firstName : $"{firstName} {StringInfo.GetNextTextElement(lastName)}.";
 
     public async Task<WardStats> GetWardStatsAsync(CancellationToken ct = default)
     {
@@ -139,7 +171,8 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
                 foreach (var (goalId, tally) in shared) progress[goalId] = tally;
                 var cells = Cells(today, id => progress[id].Done, _ => []);
                 return new MemberView(p.Id, p.FirstName, p.LastName, progress, cells,
-                    cells.Count(Counts), Scoring.BingoLines(cells.Select(c => c.Done).ToArray()));
+                    cells.Count(Counts), Scoring.BingoLines(cells.Select(c => c.Done).ToArray()),
+                    p.Messages.OrderByDescending(m => m.Id).Select(m => new MessageView(m.Id, m.GoalId, m.Text, m.ShowName)).ToArray());
             })
             .ToArray();
 

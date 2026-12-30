@@ -1128,3 +1128,241 @@ button:disabled {
 .input-code {
   width: 220px;
 }
+
+/* ---------- Acts of service: a count whose entries can carry a message ---------- */
+
+.optional {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.act-form {
+  gap: 12px;
+}
+
+.input-message {
+  height: auto;
+  min-height: 92px;
+  padding: 10px 14px;
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+
+.name-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.name-choice input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.name-choice .small,
+.own-messages li .small {
+  display: block;
+  font-weight: 400;
+}
+
+.own-messages h3 {
+  font-size: 15px;
+}
+
+.own-messages ul {
+  padding: 0;
+  list-style: none;
+}
+
+.own-messages li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.own-messages li:first-child {
+  border-top: 0;
+}
+
+.own-messages li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The whole progress card opens the lanterns. */
+.chart-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.chart-link:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.lantern-invite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 10px 0 -8px;
+  color: var(--link);
+  font-weight: 700;
+}
+
+/* ---------- The lanterns: a night sky that fills the screen ---------- */
+
+.lanterns {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(#050d1c, #10243a 60%, #1d2f49);
+  color: #fff;
+}
+
+.lanterns :focus-visible {
+  outline-color: #fff;
+}
+
+.lanterns h1 {
+  color: #fff;
+  font-size: 28px;
+}
+
+.lantern-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.lantern-sky:active {
+  cursor: grabbing;
+}
+
+.lanterns-top {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 12px 12px;
+  pointer-events: none;
+}
+
+.lanterns-bottom {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 48px 12px max(20px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(5, 13, 28, 0.85) 55%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.lanterns-hint {
+  text-shadow: 0 1px 10px #071225, 0 0 3px #071225;
+}
+
+.lanterns-hint p {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.lanterns-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sky-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 22px;
+  background: rgba(7, 18, 37, 0.78);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.sky-button-round {
+  width: 44px;
+  padding: 0;
+}
+
+.lanterns-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 72px 24px;
+  text-align: center;
+}
+
+.lanterns-as-list {
+  overflow-y: auto;
+}
+
+/* Long lists scroll under the buttons, so the buttons stay put with a ground of their own. */
+.lanterns-as-list .lanterns-top {
+  position: sticky;
+  top: 0;
+}
+
+.lantern-list {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 20px 48px;
+}
+
+.lantern-list ul {
+  padding: 8px 0 0;
+  list-style: none;
+}
+
+.lantern-list li {
+  padding: 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  overflow-wrap: anywhere;
+}
+
+.lantern-list li:first-child {
+  border-top: 0;
+}
+
+.lantern-by {
+  margin-top: 4px;
+  color: #ffce85;
+  font-size: 14px;
+}

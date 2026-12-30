@@ -4,6 +4,7 @@ import { api } from '../api'
 import type { Goal, WardStats } from '../api'
 import { useApp } from '../appState'
 import BingoGrid from '../components/BingoGrid'
+import { LanternIcon } from '../components/icons'
 import SiteHeader, { MAIN_SITE } from '../components/SiteHeader'
 import { longDate } from '../text'
 
@@ -106,8 +107,8 @@ export default function HomePage() {
               {counters.map((goal) => {
                 const count = stats.goals[goal.id]?.total ?? 0
                 const target = goal.wardTarget ?? 1
-                return (
-                  <div key={goal.id} className="panel chart">
+                const figures = (
+                  <>
                     <h3>{goal.title}</h3>
                     <p className="muted small">One goal the whole ward shares</p>
                     <div className="selected-tally">
@@ -117,7 +118,15 @@ export default function HomePage() {
                     <div className="meter" role="img" aria-label={`${count} of ${target}`}>
                       <div style={{ width: `${Math.min(100, (100 * count) / target)}%` }} />
                     </div>
-                  </div>
+                  </>
+                )
+                return goal.messages ? (
+                  <Link key={goal.id} className="panel chart chart-link" to={`/lanterns/${goal.id}`}>
+                    {figures}
+                    <span className="lantern-invite"><LanternIcon />Read what people did</span>
+                  </Link>
+                ) : (
+                  <div key={goal.id} className="panel chart">{figures}</div>
                 )
               })}
             </div>
@@ -125,7 +134,7 @@ export default function HomePage() {
         )}
 
         <footer className="home-footer">
-          <span>Only you and your household can see your card. This page shows ward totals.</span>
+          <span>Only you and your household can see your card. This page shows ward totals, and the messages people choose to share.</span>
           <span>
             This is not an official website of the Church of Jesus Christ of Latter-day Saints. This website is
             provided for members of the Spring Creek Ward.

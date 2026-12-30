@@ -11,6 +11,10 @@ export interface AppState {
   signOut: () => Promise<void>
   /** Pass 'household' for a goal the household does together. */
   setProgress: (who: number | 'household', goalId: string, change: ProgressChange) => Promise<void>
+  /** Adds one to a counter with a few words about it. Rejects, with nothing added, if it does not save. */
+  addMessage: (personId: number, goalId: string, text: string, showName: boolean) => Promise<void>
+  /** Takes back the words; the act they were about stays counted. */
+  removeMessage: (personId: number, messageId: number) => Promise<void>
   addMember: (firstName: string, lastName: string, pin: string) => Promise<void>
   clearError: () => void
 }
