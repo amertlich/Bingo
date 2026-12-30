@@ -7,6 +7,7 @@ import { BackIcon, CloseIcon } from '../components/icons'
 import TakedownSheet from '../components/TakedownSheet'
 import { createLanternScene } from '../lanterns/scene'
 import type { LanternScene } from '../lanterns/scene'
+import { savedTemple, saveTemple } from '../lanterns/templeChoice'
 
 /** Taps this close together, in milliseconds, belong to one run. */
 const RAPID = 400
@@ -26,6 +27,8 @@ export default function LanternsPage() {
   const [asList, setAsList] = useState(false)
   /** Set when this browser cannot draw the sky, so the list is all there is. */
   const [noSky, setNoSky] = useState(false)
+  /** Whether to draw the temple; null until this device has been timed. */
+  const [temple, setTemple] = useState(savedTemple)
   const id = goal?.id
 
   useEffect(() => {
@@ -43,6 +46,15 @@ export default function LanternsPage() {
   const secret = useCallback((message: PublicMessage) => { if (card.canCreateHouseholds) setRemoving(message) }, [card.canCreateHouseholds])
   const listTaps = useRef({ id: -1, count: 0, at: 0 })
   const skyFailed = useCallback(() => setNoSky(true), [])
+  const templeSettled = useCallback((show: boolean) => {
+    setTemple(show)
+    saveTemple(show, false)
+  }, [])
+
+  function toggleTemple() {
+    setTemple(!temple)
+    saveTemple(!temple, true)
+  }
 
   if (!goal) return <Navigate to="/" replace />
 
@@ -72,13 +84,19 @@ export default function LanternsPage() {
         <div className="lanterns-top">
           <Link className="sky-button" to="/"><BackIcon />Back</Link>
           {some && !noSky && (
-            <button type="button" className="sky-button" onClick={() => setAsList(!asList)}>{asList ? 'Show lanterns' : 'Show as a list'}</button>
+            <div className="lanterns-views">
+              <button type="button" className="sky-button" onClick={() => setAsList(!asList)}>{asList ? 'Show lanterns' : 'Show as a list'}</button>
+              {/* Until the device has been timed there is no telling which of the two this should say. */}
+              {!asList && temple !== null && (
+                <button type="button" className="sky-button" onClick={toggleTemple}>{temple ? 'Hide temple' : 'Show temple'}</button>
+              )}
+            </div>
           )}
         </div>
 
         {some && !list && (
           // Taking one down makes a new sky, opened at the same spot.
-          <Sky key={messages.length} title={goal.title} messages={messages} showNames={showNames} start={start} paused={removing !== null} onSecret={secret} onFail={skyFailed} />
+          <Sky key={messages.length} title={goal.title} messages={messages} showNames={showNames} start={start} temple={temple} onTemple={templeSettled} paused={removing !== null} onSecret={secret} onFail={skyFailed} />
         )}
 
         {some && list && (
@@ -121,6 +139,9 @@ interface SkyProps {
   messages: PublicMessage[]
   showNames: boolean
   start: number
+  /** Null to have the device timed; "onTemple" then says what was settled. */
+  temple: boolean | null
+  onTemple: (show: boolean) => void
   /** While a sheet is open over the sky, the keyboard belongs to it. */
   paused: boolean
   /** Seven quick taps on one lantern. */
@@ -128,10 +149,12 @@ interface SkyProps {
   onFail: () => void
 }
 
-function Sky({ title, messages, showNames, start, paused, onSecret, onFail }: SkyProps) {
+function Sky({ title, messages, showNames, start, temple, onTemple, paused, onSecret, onFail }: SkyProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<LanternScene | null>(null)
   const [reading, setReading] = useState<number | null>(null)
+  // The scene is told what to begin with, and about any change after that, without being rebuilt.
+  const [templeAtFirst] = useState(temple)
   const last = messages.length - 1
 
   const read = useCallback((index: number | null) => {
@@ -184,6 +207,8 @@ function Sky({ title, messages, showNames, start, paused, onSecret, onFail }: Sk
         onPick: (index, at) => latest.current.tap(index, at),
         onStep: (by) => latest.current.step(by),
         onLost: onFail,
+        temple: templeAtFirst,
+        onTemple,
       })
     } catch (e) {
       console.error('The lanterns could not be drawn, so the list is shown.', e)
@@ -193,7 +218,11 @@ function Sky({ title, messages, showNames, start, paused, onSecret, onFail }: Sk
       scene.current?.dispose()
       scene.current = null
     }
-  }, [messages, showNames, start, onFail])
+  }, [messages, showNames, start, onFail, templeAtFirst, onTemple])
+
+  useEffect(() => {
+    if (temple !== null) scene.current?.setTemple(temple)
+  }, [temple])
 
   useEffect(() => {
     if (paused) return

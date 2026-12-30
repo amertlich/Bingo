@@ -7,6 +7,7 @@ import type { PublicMessage } from '../api'
 import { createDesigns } from './designs'
 import type { Design } from './designs'
 import { createTemple, TEMPLE_GROUND, templeAround } from './temple'
+import { createTrial } from './templeChoice'
 
 export interface LanternScene {
   /** Flies to one lantern, or back out among them with null. */
@@ -15,6 +16,8 @@ export interface LanternScene {
   travel: (by: number) => void
   /** The lantern the view has reached, which is where reading picks up. */
   nearest: () => number
+  /** Shows or hides the temple because someone asked, which also ends any timing of the device. */
+  setTemple: (show: boolean) => void
   dispose: () => void
 }
 
@@ -32,6 +35,10 @@ interface Options {
   /** A sideways swipe while reading: 1 for the next lantern, -1 for the one before. */
   onStep: (by: 1 | -1) => void
   onLost: () => void
+  /** Whether to draw the temple, or null to time this device and see. */
+  temple: boolean | null
+  /** Called when timing the device has settled it, or when the temple could not be drawn. */
+  onTemple: (show: boolean) => void
 }
 
 // Lanterns hang in a line going away from the viewer, newest nearest, scattered to either side.
@@ -142,7 +149,7 @@ const skyVertex = /* glsl */ `
 `
 // Deep blue overhead, a last band of dusk low down, and two ranges of mountains around the valley.
 const skyFragment = /* glsl */ `
-  uniform float around;
+  uniform float around, lit, veil;
   varying vec3 vWay;
   float ridge(float a, float seed) {
     return sin(a * 3.0 + seed) * 0.5 + sin(a * 7.0 + seed * 2.3) * 0.27 + sin(a * 17.0 + seed * 4.1) * 0.12
@@ -163,8 +170,10 @@ const skyFragment = /* glsl */ `
     color = mix(color, vec3(0.020, 0.038, 0.072), smoothstep(0.003, -0.003, way.y - front));
     // The floodlights spill onto the lawn and into the air around the walls.
     vec2 off = vec2((a - around) * 0.8, way.y - (${TEMPLE_GROUND.toFixed(3)}) - 0.045);
-    color += vec3(0.34, 0.20, 0.09) * exp(-dot(off, off) * 95.0);
-    gl_FragColor = vec4(color, 1.0);
+    color += vec3(0.34, 0.20, 0.09) * exp(-dot(off, off) * 95.0) * lit;
+    // As a veil, the same sky is drawn over the temple alone, thinning as it fades in.
+    float cover = veil * smoothstep(0.30, 0.20, length(off));
+    gl_FragColor = vec4(color, veil < 0.0 ? 1.0 : cover);
   }
 `
 
@@ -333,13 +342,12 @@ function createLantern(designs: Design[], plane: BufferGeometry) {
 }
 
 /** Throws when the browser cannot give a WebGL context; the page then shows the messages as a list. */
-export function createLanternScene({ canvas, messages, showNames, start: startAt, still, onPick, onStep, onLost }: Options): LanternScene {
+export function createLanternScene({ canvas, messages, showNames, start: startAt, still, onPick, onStep, onLost, temple: templeAtFirst, onTemple }: Options): LanternScene {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
   // Three layers, drawn in turn: the sky, the temple in front of it, then the lanterns over both.
   renderer.autoClear = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.autoUpdate = false
-  renderer.shadowMap.needsUpdate = true
   const farScene = new Scene()
   const scene = new Scene()
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 200)
@@ -348,7 +356,16 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   const designs = createDesigns()
   const plane = new PlaneGeometry(1, 1)
   const skyGeometry = new SphereGeometry(100, 48, 32)
-  const skyMaterial = new ShaderMaterial({ uniforms: { around: { value: 0 } }, vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide, depthWrite: false })
+  // How far the temple has faded in, from 0 to 1, shared by the sky and the veil over the temple.
+  const lit = { value: 0 }
+  const around = { value: 0 }
+  const skyMaterial = new ShaderMaterial({
+    uniforms: { around, lit, veil: { value: -1 } }, vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide, depthWrite: false,
+  })
+  const veilMaterial = new ShaderMaterial({
+    uniforms: { around, lit, veil: { value: 1 } }, vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide,
+    depthWrite: false, depthTest: false, transparent: true,
+  })
   const starsGeometry = starGeometry()
   const starMaterial = new ShaderMaterial({
     uniforms: { dpr: { value: 1 } }, vertexShader: starVertex, fragmentShader: starFragment,
@@ -358,13 +375,47 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   const sky = new Mesh(skyGeometry, skyMaterial)
   const stars = new Points(starsGeometry, starMaterial)
   sky.renderOrder = -1
-  const temple = createTemple(anisotropy)
+  const veil = new Mesh(skyGeometry, veilMaterial)
+  const veilScene = new Scene()
+  veilScene.add(veil)
   backdrop.add(sky, stars)
   farScene.add(backdrop)
 
   const last = messages.length - 1
   const pool = Array.from({ length: Math.min(POOL, messages.length) }, () => createLantern(designs, plane))
   for (const lantern of pool) scene.add(lantern.group)
+
+  let temple: ReturnType<typeof createTemple> | null = null
+  let templeWanted = templeAtFirst === true
+  let trial = templeAtFirst === null ? createTrial() : null
+
+  /** Builds the temple the first time it is wanted, and lets go of it once it has faded out. */
+  function readyTemple() {
+    if (templeWanted && !temple) {
+      try {
+        temple = createTemple(anisotropy)
+        renderer.shadowMap.needsUpdate = true
+      } catch (e) {
+        console.error('The temple could not be drawn.', e)
+        templeWanted = false
+        trial = null
+        onTemple(false)
+      }
+    } else if (!templeWanted && temple && lit.value < 0.01) {
+      temple.dispose()
+      temple = null
+    }
+  }
+
+  /** Listens to how long frames take until the device has shown whether it can manage the temple. */
+  function judge(ms: number) {
+    const verdict = trial?.(ms)
+    if (!verdict) return
+    templeWanted = verdict !== 'hide'
+    if (verdict === 'show') return
+    trial = null
+    onTemple(templeWanted)
+  }
 
   let aspect = 1
   /** Where the view is headed along the line, in lanterns. */
@@ -404,12 +455,13 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
     starMaterial.uniforms.dpr.value = dpr
     aspect = clientWidth / clientHeight
     camera.aspect = aspect
-    skyMaterial.uniforms.around.value = templeAround(aspect)
+    around.value = templeAround(aspect)
     camera.updateProjectionMatrix()
   }
 
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
+    judge(now - before)
     const dt = Math.min(0.05, (now - before) / 1000)
     before = now
     if (!still) time += dt
@@ -490,9 +542,18 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
     renderer.render(farScene, camera)
     // Every move shows more of one side of the temple: floating onward walks slowly around it, and
     // stepping or looking to the side turns it a little.
-    const onward = (LEAD - camera.position.z) / SPACING
-    temple.render(renderer, camera, templeAround(aspect), TEMPLE_ANGLE + onward * 0.06 - camera.position.x * 0.12 + look * 1.1)
-    renderer.clearDepth()
+    readyTemple()
+    lit.value += ((templeWanted ? 1 : 0) - lit.value) * ease(2.2)
+    if (temple) {
+      const onward = (LEAD - camera.position.z) / SPACING
+      temple.render(renderer, camera, around.value, TEMPLE_ANGLE + onward * 0.06 - camera.position.x * 0.12 + look * 1.1)
+      if (lit.value < 0.995) {
+        veil.position.copy(camera.position)
+        veilMaterial.uniforms.veil.value = 1 - lit.value
+        renderer.render(veilScene, camera)
+      }
+      renderer.clearDepth()
+    }
     renderer.render(scene, camera)
   }
 
@@ -589,6 +650,10 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
   return {
     focus,
     nearest: () => Math.round(goal),
+    setTemple: (show) => {
+      trial = null
+      templeWanted = show
+    },
     travel: (by) => {
       goal = MathUtils.clamp(Math.round(goal) + by, 0, Math.max(0, last))
     },
@@ -602,8 +667,8 @@ export function createLanternScene({ canvas, messages, showNames, start: startAt
       canvas.removeEventListener('wheel', wheel)
       canvas.removeEventListener('webglcontextlost', lost)
       for (const lantern of pool) lantern.dispose()
-      for (const thing of [...designs.map((d) => d.geometry), plane, skyGeometry, skyMaterial, starsGeometry, starMaterial]) thing.dispose()
-      temple.dispose()
+      for (const thing of [...designs.map((d) => d.geometry), plane, skyGeometry, skyMaterial, veilMaterial, starsGeometry, starMaterial]) thing.dispose()
+      temple?.dispose()
       renderer.dispose()
     },
   }

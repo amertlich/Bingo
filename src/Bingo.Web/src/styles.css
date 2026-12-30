@@ -1266,6 +1266,18 @@ button:disabled {
   pointer-events: none;
 }
 
+.lanterns-top > a {
+  flex: none;
+  align-self: flex-start;
+}
+
+/* Side by side where there is room; on a phone the second button drops below the first. */
+.lanterns-views {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  gap: 8px;
+}
+
 .lanterns-bottom {
   position: absolute;
   inset: auto 0 0;
