@@ -59,6 +59,13 @@ Dates are whole days in the ward's time zone, set by `timeZone` at the top of th
 also at the top, is the ward's theme for the year: the free space in the middle of the card shows
 it. Remove it and the square reads "Free space".
 
+There is a surprise in the middle square: tap it twice quickly and sunlight bursts out of it while BINGO
+turns to a gold JESUS and a choir sings "Hallelujah", then the card goes back to normal. It is drawn with WebGL in
+`src/Bingo.Web/src/components/sunburst.ts`; a browser without WebGL shows nothing.
+The choir is `src/Bingo.Web/src/components/hallelujah.mp3`, a public domain (CC0) recording by Magixmusic from
+[Creazilla](https://creazilla.com/media/audio/15407207/hallelujah). To use another, replace that file and
+adjust the times at the top of `sunburst.ts` to its length.
+
 To release a new space, replace a `null` in the grid with a goal id and add the goal; give it an
 `opens` date to announce it ahead of time.
 
