@@ -4,6 +4,7 @@ import { api } from '../api'
 import type { Goal, WardStats } from '../api'
 import { useApp } from '../appState'
 import BingoGrid from '../components/BingoGrid'
+import SiteHeader, { MAIN_SITE } from '../components/SiteHeader'
 import { longDate } from '../text'
 
 export default function HomePage() {
@@ -17,7 +18,8 @@ export default function HomePage() {
 
   const cardLink = session ? (session.kind === 'person' ? '/card' : '/household') : '/signin'
   const picked = card.goals.find((g) => g.id === pickedId)
-  const total = stats?.totalHouseholds ?? 0
+  // The busiest space sets the scale for the tint. The size of the ward list is never shown or sent.
+  const most = Math.max(1, ...(stats?.cellHouseholdsDone ?? []))
   // Counted by cell, not by goal: after a space closes, a household may have filled it with either
   // the original goal or its replacement.
   const householdsDone = (goal: Goal) => stats?.cellHouseholdsDone[card.grid.indexOf(goal.id)] ?? 0
@@ -32,25 +34,19 @@ export default function HomePage() {
 
   return (
     <div className="home">
-      <header className="home-header">
-        <div className="wordmark">
-          <span className="ball ball-small" aria-hidden="true">B</span>
-          Spring Creek Ward
+      <div className="hero">
+        <SiteHeader />
+        <div className="hero-body">
+          <h1>Ward Bingo {card.year}</h1>
+          <p className="hero-intro">
+            A card for everyone in the ward, and one each household shares. Tap a space to see what it asks, then
+            open your own card to mark what you've done.
+          </p>
+          <Link className="button button-on-photo" to={cardLink}>Open my card</Link>
         </div>
-        <Link className="button button-outline" to={cardLink}>Open my card</Link>
-      </header>
+      </div>
 
       <main className="home-main">
-        <section className="hero">
-          <h1>Ward Bingo <span className="hero-year">{card.year}</span></h1>
-          <div className="hero-intro">
-            <p>
-              A card for everyone in the ward, and one each household shares. Tap a space to see what it asks, then
-              open your own card to mark what you've done.
-            </p>
-            <Link className="button button-primary" to={cardLink}>Open my card</Link>
-          </div>
-        </section>
 
         <section className="ward-card">
           <div className="panel ward-card-grid">
@@ -60,11 +56,11 @@ export default function HomePage() {
               cell={(goal) => {
                 const done = householdsDone(goal)
                 // Sequential tint: more households finished, deeper blue. The number carries the same fact.
-                const share = total > 0 ? done / total : 0
+                const share = done / most
                 return {
                   className: goal.id === pickedId ? 'is-selected' : '',
-                  background: `rgba(15, 110, 140, ${(0.06 + 0.3 * share).toFixed(3)})`,
-                  ariaLabel: `${goal.title}: ${done} of ${total} households`,
+                  background: `rgba(30, 108, 147, ${(0.06 + 0.3 * share).toFixed(3)})`,
+                  ariaLabel: `${goal.title}: ${households(done)}`,
                   footer: stats ? <span className="cell-tally">{done}</span> : null,
                   onClick: () => setPickedId(goal.id),
                 }
@@ -82,7 +78,7 @@ export default function HomePage() {
               {stats && picked.status !== 'upcoming' && (
                 <div className="selected-tally">
                   <span className="big-number">{householdsDone(picked)}</span>
-                  <span className="muted">of {total} households have finished this space</span>
+                  <span className="muted">{householdsDone(picked) === 1 ? 'household has' : 'households have'} finished this space</span>
                 </div>
               )}
               <Link className="text-link" to={cardLink}>Open my card to mark it</Link>
@@ -92,16 +88,10 @@ export default function HomePage() {
 
         {stats && (
           <section className="stats">
-            <div className="stats-head">
-              <h2>How the ward is doing</h2>
-              <p className="muted">
-                Totals only. No names, no individual cards. Finished spaces count once per household; scripture,
-                service and temple counts are per person.
-              </p>
-            </div>
+            <h2 className="stats-head">How the ward is doing</h2>
 
             <div className="tiles">
-              <Tile value={stats.householdsTakingPart} label="Households taking part" detail={`of ${stats.totalHouseholds} in the ward`} />
+              <Tile value={stats.householdsTakingPart} label="Households taking part" detail="with something marked on a card" />
               <Tile value={stats.spacesFinished} label="Spaces finished" detail="across every household" />
               <Tile value={stats.bingos} label="Bingos" detail="five in a row, any direction" />
               {[...totals].map(([label, value]) => (
@@ -135,13 +125,19 @@ export default function HomePage() {
         )}
 
         <footer className="home-footer">
-          <span>bingo.springcreekward.org</span>
           <span>Only you and your household can see your card. This page shows ward totals.</span>
+          <span>
+            This is not an official website of the Church of Jesus Christ of Latter-day Saints. This website is
+            provided for members of the Spring Creek Ward.
+          </span>
+          <a className="text-link" href={MAIN_SITE}>Back to springcreekward.org</a>
         </footer>
       </main>
     </div>
   )
 }
+
+const households = (count: number) => `${count} ${count === 1 ? 'household' : 'households'}`
 
 function Tile({ value, label, detail }: { value: number; label: string; detail: string }) {
   return (

@@ -69,6 +69,13 @@ public sealed class BingoApp : WebApplicationFactory<Program>
         Assert.Empty(result.Problems);
     }
 
+    public async Task<int> HouseholdCountAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BingoDb>();
+        return await Task.FromResult(db.Households.Count());
+    }
+
     public async Task<int> PersonIdAsync(string firstName)
     {
         using var scope = Services.CreateScope();

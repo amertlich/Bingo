@@ -41,7 +41,6 @@ public sealed record GoalStats(int HouseholdsDone, int PeopleDone, int Total, Di
 /// goals a household does together, which are counted once per household.
 /// </summary>
 public sealed record WardStats(
-    int TotalHouseholds,
     int HouseholdsTakingPart,
     int SpacesFinished,
     int Bingos,
@@ -115,7 +114,7 @@ public sealed class CardService(BingoDb db, GoalCatalog catalog, TimeProvider cl
         var goals = card.Goals.ToDictionary(
             g => g.Id,
             g => new GoalStats(householdsDone[g.Id], peopleDone[g.Id], totals[g.Id], items.GetValueOrDefault(g.Id)));
-        return new WardStats(households.Count, takingPart, spaces, bingos, cellsDone, goals);
+        return new WardStats(takingPart, spaces, bingos, cellsDone, goals);
     }
 
     private IQueryable<Household> Households() => db.Households.AsNoTracking()
