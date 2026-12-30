@@ -25,15 +25,15 @@ export default function SignInPage() {
 
   useEffect(() => {
     if (term.length < MIN_SEARCH) return
-    let cancelled = false
+    let canceled = false
     const timer = setTimeout(() => {
       api.directory(term)
-        .then((items) => { if (!cancelled) setFound({ term, items, failed: false }) })
+        .then((items) => { if (!canceled) setFound({ term, items, failed: false }) })
         // A failed search is not "no such name": say so, or people are told they are not on the list.
-        .catch(() => { if (!cancelled) setFound({ term, items: [], failed: true }) })
+        .catch(() => { if (!canceled) setFound({ term, items: [], failed: true }) })
     }, 300)
     return () => {
-      cancelled = true
+      canceled = true
       clearTimeout(timer)
     }
   }, [term])

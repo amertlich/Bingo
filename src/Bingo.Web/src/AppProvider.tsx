@@ -24,24 +24,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    let cancelled = false
+    let canceled = false
     async function load() {
       try {
         const [cardResult, sessionResult] = await Promise.all([api.card(), api.session()])
         const householdResult = sessionResult ? await api.household() : null
-        if (cancelled) return
+        if (canceled) return
         setCard(cardResult)
         setSession(sessionResult)
         setHousehold(householdResult)
       } catch {
-        if (!cancelled) setLoadError(true)
+        if (!canceled) setLoadError(true)
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!canceled) setLoading(false)
       }
     }
     void load()
     return () => {
-      cancelled = true
+      canceled = true
     }
   }, [])
 

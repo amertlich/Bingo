@@ -298,6 +298,22 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Memorizing_either_scripture_finishes_the_space_and_both_are_counted()
+    {
+        var client = await _app.SignedInAsAsync("Marta", "0385");
+        var marta = await _app.PersonIdAsync("Marta");
+
+        var household = await BingoApp.ReadHouseholdAsync(
+            await client.PutAsJsonAsync($"/api/people/{marta}/progress/mem", new { item = "John 8:12", done = true }));
+        Assert.True(household.Members.Single(m => m.Id == marta).Progress["mem"].Done);
+
+        await client.PutAsJsonAsync($"/api/people/{marta}/progress/mem", new { item = "Matthew 5:14-16", done = true });
+        var stats = await _app.CreateClient().GetFromJsonAsync<WardStats>("/api/stats", GoalCatalog.JsonOptions);
+        Assert.Equal(2, stats!.Goals["mem"].Total);
+        Assert.Equal(1, stats.Goals["mem"].HouseholdsDone);
+    }
+
+    [Fact]
     public async Task Family_home_evening_is_counted_once_for_the_household()
     {
         var client = await _app.SignedInAsAsync("Marta", "0385");
